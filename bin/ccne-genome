@@ -10,21 +10,30 @@ use File::Copy qw(copy);
 use Cwd qw(abs_path);
 use FindBin;
 
-my ($input, $out, $check, $help);
+my ($input, $out, $check, $help, $bakta_db);
 my $cpus = 1;
+my $annotator = 'bakta';
 my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
+                   [--annotator bakta|prodigal] [--bakta-db PATH]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
-Uses the bundled SPAdes and Prodigal executables if available.
-Otherwise, requires spades.py (with --isolate support) and prodigal on PATH.
+Uses the bundled SPAdes and annotation tools if available, then searches PATH.
+Bakta is the default annotator; --annotator prodigal selects the fast CDS-only mode.
+Bakta requires a compatible database (--bakta-db, BAKTA_DB or db/bakta/db-light).
 Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
+Bakta mode also retains its full annotation output in bakta/.
 Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
+    'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
     'check-input' => \$check, 'help' => \$help) or die $usage;
 if ($help) { print $usage; exit 0 }
 die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
+die "Unknown annotator: $annotator (choose bakta or prodigal)\n"
+    unless $annotator eq 'bakta' || $annotator eq 'prodigal';
+die "--bakta-db requires --annotator bakta\n"
+    if defined $bakta_db && $annotator ne 'bakta';
 
 open my $manifest, '<', $input or die "$input: $!\n";
 my $base = dirname(abs_path($input));
@@ -53,13 +62,20 @@ if ($check) { print scalar(@jobs), " valid sample(s)\n"; exit 0 }
 sub executable {
     my ($name) = @_;
     my $bundled = File::Spec->catdir($FindBin::RealBin, "..", "binaries", $^O);
-    for my $dir ($bundled, File::Spec->path) {
+    for my $dir ($bundled, File::Spec->catdir($bundled, $name, "bin"), File::Spec->path) {
         my $path = File::Spec->catfile($dir, $name);
         return $path if -f $path && -x _;
     }
     die "Missing executable: $name\n";
 }
-my $prodigal = executable('prodigal');
+my $annotation_tool = executable($annotator);
+if ($annotator eq 'bakta') {
+    $bakta_db //= $ENV{BAKTA_DB} // File::Spec->catdir(
+        $FindBin::RealBin, '..', 'db', 'bakta', 'db-light');
+    die "Bakta database not found: $bakta_db (see README.md or use --bakta-db)\n"
+        unless -d $bakta_db && -r "$bakta_db/version.json";
+    $bakta_db = abs_path($bakta_db);
+}
 my $spades = executable('spades.py') if grep { @$_ == 3 } @jobs;
 make_path(dirname($out));
 mkdir $out or die "Cannot create new output directory $out: $!\n";
@@ -85,8 +101,27 @@ for my $job (@jobs) {
             copy($contigs, $assembly) or die "Copy SPAdes contigs: $!\n";
         }
         die "Empty assembly\n" unless -s $assembly;
-        run_tool($prodigal, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',
-            '-o', "$tmp/genes.gff", '-d', "$tmp/genes.fna", '-a', "$tmp/proteins.faa");
+        if ($annotator eq 'bakta') {
+            my $annotation_dir = "$tmp/bakta";
+            # Bakta locates its helper executables through PATH.
+            local $ENV{PATH} = dirname($annotation_tool) . ':' . $ENV{PATH};
+            local $ENV{PYTHONNOUSERSITE} = 1;
+            local $ENV{PYTHONHOME};
+            local $ENV{PYTHONPATH};
+            delete @ENV{qw(PYTHONHOME PYTHONPATH)};
+            run_tool($annotation_tool, '--db', $bakta_db, '--threads', $cpus,
+                '--keep-contig-headers', '--skip-plot', '--output', $annotation_dir,
+                '--prefix', 'annotation', $assembly);
+            my %outputs = (gff3 => 'genes.gff', ffn => 'genes.fna', faa => 'proteins.faa');
+            for my $extension (sort keys %outputs) {
+                my $source = "$annotation_dir/annotation.$extension";
+                die "Missing Bakta output: $source\n" unless -f $source;
+                copy($source, "$tmp/$outputs{$extension}") or die "Copy $source: $!\n";
+            }
+        } else {
+            run_tool($annotation_tool, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',
+                '-o', "$tmp/genes.gff", '-d', "$tmp/genes.fna", '-a', "$tmp/proteins.faa");
+        }
         rename $tmp, "$out/$id" or die "Publish sample: $!\n";
         1;
     } or do { warn "$id: $@ (partial files: $tmp)\n"; ++$failed };

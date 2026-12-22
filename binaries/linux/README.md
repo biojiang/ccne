@@ -17,3 +17,19 @@
   `licenses/GPL-3.txt` and `licenses/gcc-runtime-exception.txt`.
 
 CCNE searches the platform's bundled executables before searching PATH.
+
+## Bakta runtime
+
+Bakta 1.11.4 uses a packaged Linux x86_64 Python environment installed at
+`binaries/linux/bakta/`. The explicit package specification
+`bakta-runtime-linux-64.txt` records the pinned packages for rebuilding the
+runtime with micromamba (the package manager is only needed to rebuild the runtime):
+
+```sh
+micromamba create -p "$PWD/binaries/linux/bakta" --file binaries/linux/bakta-runtime-linux-64.txt
+```
+
+The specification is an explicit Linux x86_64 package list, not a list
+of dependencies to resolve dynamically. The packed runtime archive can be extracted and
+relocated as described in the main README. Only build and setup require a
+package manager; the installed runtime executes directly.

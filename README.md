@@ -475,26 +475,70 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 * Institute of Antibiotics, Huashan hospital, Fudan University
 * jiangjianping@fudan.edu.cn
 
-## Batch assembly and coding sequence prediction
+## Batch assembly and genome annotation
 
-`bin/ccne-genome` runs SPAdes and Prodigal for paired-end isolate samples.
-On Linux, CCNE first looks for SPAdes and Prodigal in `binaries/linux/`.
-The bundled SPAdes 4.2.0 uses system Python 3.8 or newer. Prodigal is
-version 2.6.3. If bundled executables are unavailable, CCNE looks on PATH
-for Prodigal and SPAdes (with `--isolate` support). SPAdes uses isolate mode
-and supplies its contigs.fasta as assembly.fasta. A tab-separated manifest without a header
-has one sample per line: ID, R1, R2, and optionally an existing uncompressed
-assembly FASTA. Relative paths are resolved from the manifest directory.
+`bin/ccne-genome` uses SPAdes for paired-end isolate assembly and Bakta for
+gene prediction and functional annotation by default. Select
+`--annotator prodigal` for fast coding-sequence prediction without an
+annotation database.
+
+On Linux x86_64, CCNE searches the executables in `binaries/linux/` first.
+Bakta 1.11.4 and its Python runtime and helper executables are installed under
+`binaries/linux/bakta/`. SPAdes 4.2.0 and Prodigal 2.6.3 are also bundled.
+A compatible Linux runtime and Perl are required; no Conda activation is
+needed. SPAdes uses the bundled Python when available.
+
+### Bakta runtime and database
+
+The Bakta runtime is distributed separately as
+`binaries/linux/bakta-runtime-1.11.4-linux-x86_64.tar.gz` because of its size.
+To install that archive on another Linux x86_64 machine, from the CCNE root:
+
+```sh
+mkdir binaries/linux/bakta
+tar -xzf binaries/linux/bakta-runtime-1.11.4-linux-x86_64.tar.gz -C binaries/linux/bakta
+binaries/linux/bakta/bin/python binaries/linux/bakta/bin/conda-unpack
+```
+
+Run the relocation command only once after unpacking at the final path.
+See `binaries/linux/README.md` for the reproducible package specification.
+The prebuilt runtime contains Perl too; if system Perl is unavailable,
+use `binaries/linux/bakta/bin/perl bin/ccne-genome --help` to run the
+Perl entry point directly.
+
+The Bakta 6.0 light database is kept separately at `db/bakta/db-light/`.
+Once installed, it is only read during analysis. To download and install
+the compatible light database via Bakta's official tool:
+
+```sh
+mkdir -p db/bakta
+PATH="$PWD/binaries/linux/bakta/bin:$PATH" binaries/linux/bakta/bin/bakta_db download --type light --output db/bakta
+```
+
+For an existing Bakta database, use `--bakta-db PATH` or set `BAKTA_DB`.
+The runtime and the database must match Bakta's database schema.
+
+### Run the workflow
+
+A tab-separated manifest without a header has one sample per line: ID, R1,
+R2, and optionally an existing uncompressed assembly FASTA. Relative paths
+are resolved from the manifest directory.
 
 ```sh
 printf 'example\treads_1.fq.gz\treads_2.fq.gz\n' > samples.tsv
 bin/ccne-genome --in samples.tsv --check-input
 bin/ccne-genome --in samples.tsv --out results --cpus 4
+bin/ccne-genome --in samples.tsv --out fast-results --cpus 4 --annotator prodigal
 ```
 
 Each completed sample directory contains assembly.fasta, genes.gff,
-genes.fna and proteins.faa. The SPAdes output directory and assembly log
-are retained for samples assembled by CCNE. Supply a new output directory
-on every run.
+genes.fna and proteins.faa. Bakta retains its full GFF3, feature nucleotide
+FASTA, protein FASTA, annotation TSV, and JSON in the sample's `bakta/`
+directory. The standard output files are copies of its GFF3, FFN (including
+noncoding features), and FAA (CDS/sORF proteins). Contig identifiers are
+preserved for downstream analyses. The SPAdes output directory and assembly
+log are retained for samples assembled by CCNE. Supply a new output
+directory on every run.
+
 A tool failure leaves the partial files in a hidden directory for inspection,
 continues with the remaining samples, and produces a nonzero batch exit status.
