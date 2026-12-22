@@ -1,0 +1,87 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use File::Basename qw(dirname);
+use File::Spec;
+use File::Path qw(make_path);
+use File::Temp qw(tempdir);
+use File::Copy qw(copy);
+use Cwd qw(abs_path);
+
+my ($input, $out, $check, $help);
+my $cpus = 1;
+my $usage = <<'HELP';
+Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
+Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
+Paths are relative to the manifest. Assembly input is uncompressed FASTA.
+Requires skesa and prodigal on PATH. Outputs assembly.fasta, genes.gff,
+genes.fna and proteins.faa per sample. Existing output directories are protected.
+HELP
+GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
+    'check-input' => \$check, 'help' => \$help) or die $usage;
+if ($help) { print $usage; exit 0 }
+die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
+
+open my $manifest, '<', $input or die "$input: $!\n";
+my $base = dirname(abs_path($input));
+my (@jobs, @errors, %seen);
+while (<$manifest>) {
+    s/\r?\n\z//;
+    next if /^\s*(?:#|$)/;
+    my ($id, @paths) = split /\t/, $_, -1;
+    unless ($id =~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/ && @paths >= 2 && @paths <= 3) {
+        push @errors, "Line $.: expected an ID, R1, R2 and optional assembly"; next;
+    }
+    push @errors, "Line $.: duplicate ID $id" if $seen{$id}++;
+    for my $path (@paths) {
+        $path = File::Spec->rel2abs($path, $base);
+        push @errors, "Line $.: missing, empty or unreadable file $path"
+            unless -f $path && -r _ && -s _;
+    }
+    push @errors, "Line $.: identical read paths" if $paths[0] eq $paths[1];
+    push @errors, "Line $.: SKESA read paths cannot contain commas"
+        if @paths == 2 && grep { /,/ } @paths;
+    push @jobs, [$id, @paths];
+}
+close $manifest;
+die join("\n", @errors), "\n" if @errors;
+die "Empty manifest\n" unless @jobs;
+if ($check) { print scalar(@jobs), " valid sample(s)\n"; exit 0 }
+
+sub executable {
+    my ($name) = @_;
+    for my $dir (File::Spec->path) {
+        my $path = File::Spec->catfile($dir, $name);
+        return $path if -f $path && -x _;
+    }
+    die "Missing executable: $name\n";
+}
+my $prodigal = executable('prodigal');
+my $skesa = executable('skesa') if grep { @$_ == 3 } @jobs;
+make_path(dirname($out));
+mkdir $out or die "Cannot create new output directory $out: $!\n";
+sub run_tool {
+    my (@cmd) = @_;
+    system { $cmd[0] } @cmd;
+    die "$cmd[0] failed (wait status $?)\n" if $? != 0;
+}
+my $failed = 0;
+for my $job (@jobs) {
+    my ($id, $r1, $r2, $provided) = @$job;
+    my $tmp = tempdir(".$id-XXXXXX", DIR => $out);
+    eval {
+        my $assembly = "$tmp/assembly.fasta";
+        if (defined $provided) {
+            copy($provided, $assembly) or die "Copy assembly: $!\n";
+        } else {
+            run_tool($skesa, '--reads', "$r1,$r2", '--cores', $cpus, '--contigs_out', $assembly);
+        }
+        die "Empty assembly\n" unless -s $assembly;
+        run_tool($prodigal, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',
+            '-o', "$tmp/genes.gff", '-d', "$tmp/genes.fna", '-a', "$tmp/proteins.faa");
+        rename $tmp, "$out/$id" or die "Publish sample: $!\n";
+        1;
+    } or do { warn "$id: $@ (partial files: $tmp)\n"; ++$failed };
+}
+exit($failed ? 1 : 0);

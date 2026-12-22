@@ -474,3 +474,21 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 * Jiang Jianping
 * Institute of Antibiotics, Huashan hospital, Fudan University
 * jiangjianping@fudan.edu.cn
+
+## Batch assembly and coding sequence prediction
+
+`bin/ccne-genome` runs SKESA and Prodigal for paired-end isolate samples.
+Install the two programs on PATH. A tab-separated manifest without a header
+has one sample per line: ID, R1, R2, and optionally an existing uncompressed
+assembly FASTA. Relative paths are resolved from the manifest directory.
+
+```sh
+printf 'example\treads_1.fq.gz\treads_2.fq.gz\n' > samples.tsv
+bin/ccne-genome --in samples.tsv --check-input
+bin/ccne-genome --in samples.tsv --out results --cpus 4
+```
+
+Each completed sample directory contains assembly.fasta, genes.gff,
+genes.fna and proteins.faa. Supply a new output directory on every run.
+A tool failure leaves the partial files in a hidden directory for inspection,
+continues with the remaining samples, and produces a nonzero batch exit status.
