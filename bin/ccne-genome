@@ -8,6 +8,7 @@ use File::Path qw(make_path);
 use File::Temp qw(tempdir);
 use File::Copy qw(copy);
 use Cwd qw(abs_path);
+use FindBin;
 
 my ($input, $out, $check, $help);
 my $cpus = 1;
@@ -15,8 +16,10 @@ my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
-Requires skesa and prodigal on PATH. Outputs assembly.fasta, genes.gff,
-genes.fna and proteins.faa per sample. Existing output directories are protected.
+Uses the bundled SPAdes and Prodigal executables if available.
+Otherwise, requires spades.py (with --isolate support) and prodigal on PATH.
+Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
+Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
     'check-input' => \$check, 'help' => \$help) or die $usage;
@@ -40,8 +43,6 @@ while (<$manifest>) {
             unless -f $path && -r _ && -s _;
     }
     push @errors, "Line $.: identical read paths" if $paths[0] eq $paths[1];
-    push @errors, "Line $.: SKESA read paths cannot contain commas"
-        if @paths == 2 && grep { /,/ } @paths;
     push @jobs, [$id, @paths];
 }
 close $manifest;
@@ -51,14 +52,15 @@ if ($check) { print scalar(@jobs), " valid sample(s)\n"; exit 0 }
 
 sub executable {
     my ($name) = @_;
-    for my $dir (File::Spec->path) {
+    my $bundled = File::Spec->catdir($FindBin::RealBin, "..", "binaries", $^O);
+    for my $dir ($bundled, File::Spec->path) {
         my $path = File::Spec->catfile($dir, $name);
         return $path if -f $path && -x _;
     }
     die "Missing executable: $name\n";
 }
 my $prodigal = executable('prodigal');
-my $skesa = executable('skesa') if grep { @$_ == 3 } @jobs;
+my $spades = executable('spades.py') if grep { @$_ == 3 } @jobs;
 make_path(dirname($out));
 mkdir $out or die "Cannot create new output directory $out: $!\n";
 sub run_tool {
@@ -75,7 +77,12 @@ for my $job (@jobs) {
         if (defined $provided) {
             copy($provided, $assembly) or die "Copy assembly: $!\n";
         } else {
-            run_tool($skesa, '--reads', "$r1,$r2", '--cores', $cpus, '--contigs_out', $assembly);
+            my $spades_dir = "$tmp/spades";
+            run_tool($spades, '--isolate', '-1', $r1, '-2', $r2,
+                '-t', $cpus, '-o', $spades_dir);
+            my $contigs = "$spades_dir/contigs.fasta";
+            die "SPAdes did not produce contigs.fasta\n" unless -s $contigs;
+            copy($contigs, $assembly) or die "Copy SPAdes contigs: $!\n";
         }
         die "Empty assembly\n" unless -s $assembly;
         run_tool($prodigal, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',

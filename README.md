@@ -477,8 +477,12 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 
 ## Batch assembly and coding sequence prediction
 
-`bin/ccne-genome` runs SKESA and Prodigal for paired-end isolate samples.
-Install the two programs on PATH. A tab-separated manifest without a header
+`bin/ccne-genome` runs SPAdes and Prodigal for paired-end isolate samples.
+On Linux, CCNE first looks for SPAdes and Prodigal in `binaries/linux/`.
+The bundled SPAdes 4.2.0 uses system Python 3.8 or newer. Prodigal is
+version 2.6.3. If bundled executables are unavailable, CCNE looks on PATH
+for Prodigal and SPAdes (with `--isolate` support). SPAdes uses isolate mode
+and supplies its contigs.fasta as assembly.fasta. A tab-separated manifest without a header
 has one sample per line: ID, R1, R2, and optionally an existing uncompressed
 assembly FASTA. Relative paths are resolved from the manifest directory.
 
@@ -489,6 +493,8 @@ bin/ccne-genome --in samples.tsv --out results --cpus 4
 ```
 
 Each completed sample directory contains assembly.fasta, genes.gff,
-genes.fna and proteins.faa. Supply a new output directory on every run.
+genes.fna and proteins.faa. The SPAdes output directory and assembly log
+are retained for samples assembled by CCNE. Supply a new output directory
+on every run.
 A tool failure leaves the partial files in a hidden directory for inspection,
 continues with the remaining samples, and produces a nonzero batch exit status.

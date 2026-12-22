@@ -1,0 +1,45 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: prodigal
+Source: https://github.com/hyattpd/prodigal/releases
+
+Files: *
+Copyright: 2007-2011 University of Tennessee / UT-Battelle
+           2007-2011 Doug Hyatt
+License: GPL-3
+
+Files: debian/*
+Copyright: 2014 Olivier Sallou <olivier.sallou@irisa.fr>
+License: GPL-3
+
+Files: debian/tests/test-data/genome.fna
+Copyright: 2018 © EMBL-EBI
+License: unrestricted
+ EMBL-EBI itself places no additional restrictions on the use or redistribution
+ of the data available via its online services other than those provided by the
+ original data owners.
+Comment: Ensembl Bacteria release 38
+ See http://bacteria.ensembl.org/Candidatus_carsonella_ruddii_dc/Info/Index
+ .
+ To download the file use:
+    wget ftp://ftp.ensemblgenomes.org/pub/bacteria/release-38/fasta/bacteria_40_collection/candidatus_carsonella_ruddii_dc/dna/Candidatus_carsonella_ruddii_dc.ASM44157v1.dna.chromosome.Chromosome.fa.gz
+ .
+ First published in
+    https://doi.org/10.1016/j.cub.2013.06.027
+
+License: GPL-3
+ This package is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This package is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ You should have received a copy of the GNU General Public License
+ along with this program. If not, see <http://www.gnu.org/licenses/>
+ .
+ On Debian systems, the complete text of the GNU General
+ Public License version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
