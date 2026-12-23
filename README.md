@@ -581,13 +581,15 @@ invocation, and changed inputs invalidate dependent stages.
 
 Checkpoints are created after the following stages complete:
 
-1. Assembly and gene prediction/annotation.
-2. Optional sequence-origin prediction.
-3. Combined reference preparation and read QC.
-4. BWA mapping and BAM indexing.
-5. GC-bias correction.
-6. Copy-number report and optional mapping plots.
-7. Batch summary and optional orthogroup matrix.
+1. Paired-read QC using HTStream (skipped when a supplied assembly is used with
+   `--annotation-only`).
+2. Assembly and gene prediction/annotation.
+3. Optional sequence-origin prediction.
+4. Combined reference preparation.
+5. BWA mapping and BAM indexing.
+6. GC-bias correction.
+7. Copy-number report and optional mapping plots.
+8. Batch summary and optional orthogroup matrix.
 
 Assembly and annotation each have individual checkpoints, as do reference
 preparation and read QC. A completed sample is skipped when its inputs and
@@ -605,9 +607,10 @@ Replaced stage files, previous batch summaries and earlier matrices are
 preserved in retired directories. A batch-level lock prevents two CCNE
 processes from updating the same batch simultaneously.
 
-Batches created before this checkpoint format have no trusted run/stage
-metadata. Existing assemblies from such batches can be supplied in the
-optional fourth column of a new input manifest.
+Use a new output directory for batches created before read QC was moved
+ahead of assembly, since they may have been assembled using raw reads.
+Existing assemblies may be supplied in the optional fourth column of a new
+input manifest.
 
 ### Batch result summary
 
@@ -707,8 +710,13 @@ See [Panaroo documentation](https://github.com/gtonkinhill/panaroo) and
 
 ### Genome-wide copy number report
 
-The workflow quality-controls paired reads, aligns them with BWA to a
-combined reference, and uses deepTools to correct GC bias before counting
+The workflow follows ccne-acc's HTStream paired-read preprocessing:
+`hts_SuperDeduper`, `hts_AdapterTrimmer`, `hts_SeqScreener`, and
+`hts_PolyATTrim`. SPAdes and BWA use the same cleaned paired FASTQ files
+(`coverage/clean_R1.fastq.gz` and `coverage/clean_R2.fastq.gz`).
+The individual QC logs are retained in `coverage/`. Supplied assemblies
+are used directly, and reads are still cleaned for copy-number analysis.
+The workflow aligns cleaned reads with BWA to a combined reference, and uses deepTools to correct GC bias before counting
 coverage with BEDTools. Contigs in the reference are separated by 300 Ns;
 contig ends and the padding are excluded from GC model fitting. The median
 reference depth is calculated across all original assembly bases, including

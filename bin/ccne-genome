@@ -9,7 +9,7 @@ use File::Copy qw(copy);
 use Cwd qw(abs_path);
 use FindBin;
 use lib "$FindBin::RealBin/../lib";
-use CCNE::GenomeDepth qw(estimate_copy_numbers);
+use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers);
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
 use CCNE::BatchSummary qw(write_batch_summary);
 use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
@@ -28,6 +28,7 @@ Usage: ccne-genome --in samples.tsv [--check-input | --out DIR] [--resume] [--cp
                    [--predict-origin] [--origin-db PATH] [--orthogroup-matrix]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
+Quality-controls paired reads with HTStream before SPAdes and mapping.
 Uses the bundled SPAdes and annotation tools if available, then searches PATH.
 Bakta is the default annotator; --annotator prodigal selects the fast CDS-only mode.
 Bakta requires a compatible database (--bakta-db, BAKTA_DB or db/bakta/db-light).
@@ -115,8 +116,13 @@ my $spades = executable('spades.py') if grep { @$_ == 3 } @jobs;
 # every assembly. Runs that lack SPAdes can still use supplied assemblies.
 $spades //= eval { executable('spades.py') };
 my %coverage_tools;
+if (!$annotation_only || (grep { @$_ == 3 } @jobs)) {
+    for my $name (qw(hts_SuperDeduper hts_AdapterTrimmer hts_SeqScreener hts_PolyATTrim)) {
+        $coverage_tools{$name} = executable($name);
+    }
+}
 unless ($annotation_only) {
-    for my $name (qw(bwa bedtools faToTwoBit hts_SuperDeduper hts_AdapterTrimmer hts_SeqScreener hts_PolyATTrim)) {
+    for my $name (qw(bwa bedtools faToTwoBit)) {
         $coverage_tools{$name} = executable($name);
     }
     my $coverage_bin = File::Spec->catdir($FindBin::RealBin, '..', 'binaries', $^O, 'coverage', 'bin');
@@ -156,6 +162,7 @@ my %tool_ids = map {
     $_ => {path => $tool_paths{$_}, %{file_signature($tool_paths{$_})}}
 } keys %tool_paths;
 my %config = (
+    read_qc_mode => 'htstream_before_assembly_v1',
     annotator => $annotator, annotation_only => $annotation_only ? 1 : 0,
     predict_origin => $predict_origin ? 1 : 0, plot_mapping => $plot_mapping ? 1 : 0,
     orthogroup_matrix => $orthogroup_matrix ? 1 : 0,
@@ -202,12 +209,18 @@ for my $job (@jobs) {
             make_path($work);
             my %stages;
             my %common = (root => $work, sample => $id);
+            unless ($annotation_only && defined $provided) {
+                $stages{read_qc} = prepare_reads(sample => $id, sample_dir => $work,
+                    config_id => $config_id, reads_id => $reads_id, r1 => $r1, r2 => $r2,
+                    threads => $cpus, tools => \%coverage_tools, run => \&run_tool);
+            }
             my @assembly_outputs = ('assembly.fasta');
             push @assembly_outputs, 'spades' unless defined $provided;
             my @assembly_checks = ('assembly.fasta');
             push @assembly_checks, 'spades/contigs.fasta' unless defined $provided;
             $stages{assembly} = run_stage(%common, name => 'assembly',
-                input_id => signature($config_id, 'assembly', $assembly_method, $assembly_input),
+                input_id => signature($config_id, 'assembly', $assembly_method,
+                    defined($provided) ? $assembly_input : $stages{read_qc}),
                 outputs => \@assembly_outputs, checks => \@assembly_checks,
                 optional_outputs => defined($provided) ? ['spades'] : [],
                 action => sub {
@@ -217,7 +230,8 @@ for my $job (@jobs) {
                         copy($provided, $assembly) or die "Copy assembly: $!\n";
                     } else {
                         my $spades_dir = "$attempt/spades";
-                        run_tool($spades, '--isolate', '-1', $r1, '-2', $r2,
+                        run_tool($spades, '--isolate', '-1', "$work/coverage/clean_R1.fastq.gz",
+                            '-2', "$work/coverage/clean_R2.fastq.gz",
                             '-t', $cpus, '-o', $spades_dir);
                         my $contigs = "$spades_dir/contigs.fasta";
                         die "SPAdes did not produce contigs.fasta\n" unless -s $contigs;
@@ -275,7 +289,7 @@ for my $job (@jobs) {
                 my $coverage = estimate_copy_numbers(sample => $id, sample_dir => $work,
                     assembly => $assembly, gff => "$work/genes.gff", config_id => $config_id,
                     assembly_token => $stages{assembly}, annotation_token => $stages{annotation},
-                    reads_id => $reads_id, r1 => $r1, r2 => $r2, threads => $cpus,
+                    read_qc_token => $stages{read_qc}, threads => $cpus,
                     tools => \%coverage_tools, run => \&run_tool, plot_mapping => $plot_mapping,
                     min_mapq => $min_mapq, min_confident_fraction => $min_confident_fraction);
                 @stages{keys %$coverage} = values %$coverage;

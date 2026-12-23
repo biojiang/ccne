@@ -8,7 +8,7 @@ use File::Basename qw(dirname);
 use CCNE::MappingPlots qw(write_mapping_plots);
 use CCNE::MappingQC qw(find_repeat_groups collect_mapping_quality add_group_depth group_histogram);
 use CCNE::Resume qw(signature run_stage);
-our @EXPORT_OK = qw(estimate_copy_numbers read_genes gene_copy_number_columns repeat_group_columns);
+our @EXPORT_OK = qw(prepare_reads estimate_copy_numbers read_genes gene_copy_number_columns repeat_group_columns);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
 # Padding prevents alignments across artificial contig junctions.
@@ -275,6 +275,31 @@ sub load_reference_state {
     return (\%contigs, \@order, $effective, $reference_length);
 }
 
+sub prepare_reads {
+    my (%args) = @_;
+    my $tools = $args{tools};
+    my $run = $args{run};
+    my $threads = $args{threads};
+    my @read_files = qw(coverage/clean_R1.fastq.gz coverage/clean_R2.fastq.gz);
+    return run_stage(root => $args{sample_dir}, sample => $args{sample}, name => 'read_qc',
+        input_id => signature($args{config_id}, 'read_qc', $args{reads_id}),
+        outputs => \@read_files, checks => \@read_files,
+        optional_outputs => [qw(coverage/dedup.log coverage/adapter.log coverage/screen.log
+            coverage/polyat.log coverage/clean_SE.fastq.gz)],
+        action => sub {
+            my ($attempt) = @_;
+            make_path("$attempt/coverage");
+            my $qc = abs_path("$attempt/coverage");
+            $run->('bash', '-o', 'pipefail', '-c',
+                'cd "$1" && "$2" -1 "$3" -2 "$4" -L dedup.log </dev/null | "$5" -p "$6" -L adapter.log | "$7" -L screen.log | "$8" -L polyat.log -f "$9"',
+                'ccne-qc', $qc, $tools->{hts_SuperDeduper}, $args{r1}, $args{r2},
+                $tools->{hts_AdapterTrimmer}, $threads, $tools->{hts_SeqScreener},
+                $tools->{hts_PolyATTrim}, "$qc/clean");
+            die "Read QC did not produce paired FASTQ\n"
+                if grep { !-s "$attempt/$_" } @read_files;
+        });
+}
+
 sub estimate_copy_numbers {
     my (%args) = @_;
     my $tools = $args{tools};
@@ -302,28 +327,10 @@ sub estimate_copy_numbers {
     my ($contigs, $order, $effective, $reference_length) = load_reference_state($dir);
 
     my @read_files = qw(coverage/clean_R1.fastq.gz coverage/clean_R2.fastq.gz);
-    $tokens{read_qc} = run_stage(%common, name => 'read_qc',
-        input_id => signature($args{config_id}, 'read_qc', $args{reads_id}),
-        outputs => \@read_files, checks => \@read_files,
-        optional_outputs => [qw(coverage/dedup.log coverage/adapter.log coverage/screen.log
-            coverage/polyat.log coverage/clean_SE.fastq.gz)],
-        action => sub {
-            my ($attempt) = @_;
-            make_path("$attempt/coverage");
-            my $qc = abs_path("$attempt/coverage");
-            $run->('bash', '-o', 'pipefail', '-c',
-                'cd "$1" && "$2" -1 "$3" -2 "$4" -L dedup.log </dev/null | "$5" -p "$6" -L adapter.log | "$7" -L screen.log | "$8" -L polyat.log -f "$9"',
-                'ccne-qc', $qc, $tools->{hts_SuperDeduper}, $args{r1}, $args{r2},
-                $tools->{hts_AdapterTrimmer}, $threads, $tools->{hts_SeqScreener},
-                $tools->{hts_PolyATTrim}, "$qc/clean");
-            die "Read QC did not produce paired FASTQ\n"
-                if grep { !-s "$attempt/$_" } @read_files;
-        });
-
     my @mapping_files = qw(coverage/raw.bam coverage/raw.bam.bai);
     my @indexes = map { "coverage/reference.fasta.$_" } qw(amb ann bwt pac sa);
     $tokens{mapping} = run_stage(%common, name => 'mapping',
-        input_id => signature($args{config_id}, 'mapping', @tokens{qw(coverage_reference read_qc)}),
+        input_id => signature($args{config_id}, 'mapping', $tokens{coverage_reference}, $args{read_qc_token}),
         outputs => [@mapping_files, @indexes], checks => [@mapping_files, @indexes],
         action => sub {
             my ($attempt) = @_;
