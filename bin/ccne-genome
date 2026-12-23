@@ -9,13 +9,15 @@ use File::Temp qw(tempdir);
 use File::Copy qw(copy);
 use Cwd qw(abs_path);
 use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use CCNE::GenomeDepth qw(estimate_copy_numbers);
 
-my ($input, $out, $check, $help, $bakta_db);
+my ($input, $out, $check, $help, $bakta_db, $annotation_only);
 my $cpus = 1;
 my $annotator = 'bakta';
 my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
-                   [--annotator bakta|prodigal] [--bakta-db PATH]
+                   [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
 Uses the bundled SPAdes and annotation tools if available, then searches PATH.
@@ -23,11 +25,13 @@ Bakta is the default annotator; --annotator prodigal selects the fast CDS-only m
 Bakta requires a compatible database (--bakta-db, BAKTA_DB or db/bakta/db-light).
 Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
 Bakta mode also retains its full annotation output in bakta/.
+By default CCNE estimates copy numbers using GC-corrected read depth.
+Use --annotation-only to stop after assembly and annotation.
 Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
     'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
-    'check-input' => \$check, 'help' => \$help) or die $usage;
+    'annotation-only' => \$annotation_only, 'check-input' => \$check, 'help' => \$help) or die $usage;
 if ($help) { print $usage; exit 0 }
 die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
 die "Unknown annotator: $annotator (choose bakta or prodigal)\n"
@@ -64,7 +68,7 @@ sub executable {
     my $bundled = File::Spec->catdir($FindBin::RealBin, "..", "binaries", $^O);
     for my $dir ($bundled, File::Spec->catdir($bundled, $name, "bin"), File::Spec->path) {
         my $path = File::Spec->catfile($dir, $name);
-        return $path if -f $path && -x _;
+        return abs_path($path) if -f $path && -x _;
     }
     die "Missing executable: $name\n";
 }
@@ -77,6 +81,17 @@ if ($annotator eq 'bakta') {
     $bakta_db = abs_path($bakta_db);
 }
 my $spades = executable('spades.py') if grep { @$_ == 3 } @jobs;
+my %coverage_tools;
+unless ($annotation_only) {
+    for my $name (qw(bwa bedtools faToTwoBit hts_SuperDeduper hts_AdapterTrimmer hts_SeqScreener hts_PolyATTrim)) {
+        $coverage_tools{$name} = executable($name);
+    }
+    my $coverage_bin = File::Spec->catdir($FindBin::RealBin, '..', 'binaries', $^O, 'coverage', 'bin');
+    for my $name (qw(samtools computeGCBias correctGCBias)) {
+        my $path = File::Spec->catfile($coverage_bin, $name);
+        $coverage_tools{$name} = -f $path && -x _ ? abs_path($path) : executable($name);
+    }
+}
 make_path(dirname($out));
 mkdir $out or die "Cannot create new output directory $out: $!\n";
 sub run_tool {
@@ -121,6 +136,12 @@ for my $job (@jobs) {
         } else {
             run_tool($annotation_tool, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',
                 '-o', "$tmp/genes.gff", '-d', "$tmp/genes.fna", '-a', "$tmp/proteins.faa");
+        }
+        unless ($annotation_only) {
+            estimate_copy_numbers(sample => $id, sample_dir => $tmp,
+                assembly => $assembly, gff => "$tmp/genes.gff",
+                r1 => $r1, r2 => $r2, threads => $cpus,
+                tools => \%coverage_tools, run => \&run_tool);
         }
         rename $tmp, "$out/$id" or die "Publish sample: $!\n";
         1;

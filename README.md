@@ -478,7 +478,9 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 ## Batch assembly and genome annotation
 
 `bin/ccne-genome` uses SPAdes for paired-end isolate assembly and Bakta for
-gene prediction and functional annotation by default. Select
+gene prediction and functional annotation by default. It then estimates gene
+copy numbers using GC-corrected read depth, extending the ccne-acc method
+to the predicted gene intervals. Select
 `--annotator prodigal` for fast coding-sequence prediction without an
 annotation database.
 
@@ -518,6 +520,21 @@ PATH="$PWD/binaries/linux/bakta/bin:$PATH" binaries/linux/bakta/bin/bakta_db dow
 For an existing Bakta database, use `--bakta-db PATH` or set `BAKTA_DB`.
 The runtime and the database must match Bakta's database schema.
 
+### Copy number analysis runtime
+
+The GC-correction and BAM tools are packaged at `binaries/linux/coverage/`
+(deepTools 3.5.6 and samtools 1.21), alongside the existing bundled HTStream,
+BWA, BEDTools and faToTwoBit executables. To unpack the separate runtime
+archive on a new Linux x86_64 installation:
+
+```sh
+mkdir binaries/linux/coverage
+tar -xzf binaries/linux/coverage-runtime-linux-x86_64.tar.gz -C binaries/linux/coverage
+binaries/linux/coverage/bin/python binaries/linux/coverage/bin/conda-unpack
+```
+
+Run the relocation step once, as with the Bakta runtime.
+
 ### Run the workflow
 
 A tab-separated manifest without a header has one sample per line: ID, R1,
@@ -529,6 +546,7 @@ printf 'example\treads_1.fq.gz\treads_2.fq.gz\n' > samples.tsv
 bin/ccne-genome --in samples.tsv --check-input
 bin/ccne-genome --in samples.tsv --out results --cpus 4
 bin/ccne-genome --in samples.tsv --out fast-results --cpus 4 --annotator prodigal
+bin/ccne-genome --in samples.tsv --out annotation-results --cpus 4 --annotation-only
 ```
 
 Each completed sample directory contains assembly.fasta, genes.gff,
@@ -542,3 +560,32 @@ directory on every run.
 
 A tool failure leaves the partial files in a hidden directory for inspection,
 continues with the remaining samples, and produces a nonzero batch exit status.
+
+### Genome-wide copy number report
+
+The workflow quality-controls paired reads, aligns them with BWA to a
+combined reference, and uses deepTools to correct GC bias before counting
+coverage with BEDTools. Contigs in the reference are separated by 300 Ns;
+contig ends and the padding are excluded from GC model fitting. The median
+reference depth is calculated across all original assembly bases, including
+zero-depth bases, and excludes the artificial padding. For each predicted
+CDS, tRNA, rRNA, tmRNA, ncRNA or pseudogene feature, the median is calculated
+over its GFF interval (including zero-depth positions).
+
+Each sample's `gene_copy_number.tsv` contains:
+
+- `gene_median_depth`, `contig_median_depth`, `reference_median_depth`:
+  GC-corrected median depths at three coordinate scales.
+- `copy_number_estimate`: gene median divided by the whole-assembly median.
+- `contig_copy_number_estimate`: contig median divided by the whole-assembly
+  median; a contig-level abundance estimate shared by genes on that contig.
+- `gene_to_contig_depth_ratio`: gene median divided by its contig median.
+- `covered_fraction` and `status`: fraction of the gene interval with
+  positive corrected coverage and basic coverage status. A zero denominator
+  produces NA. Numeric estimates are ratios and can be fractional.
+
+Primary mapped alignments are used for depth. Identical or near-identical
+sequences may receive ambiguous read assignments, so these interval-depth
+estimates have not yet been validated for individual repeated loci.
+The `coverage/` directory retains QC logs, the GC frequency file,
+corrected BAM, depth bedgraph, and the original-to-combined coordinate table.

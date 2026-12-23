@@ -46,3 +46,8 @@ inc/
 /binaries/linux/bakta-runtime-*.tar.gz
 /binaries/linux/bakta-runtime-*.tar.gz.sha256
 /db/bakta/
+
+# Installed depth-analysis runtime and its release files
+/binaries/linux/coverage/
+/binaries/linux/coverage-runtime-*.tar.gz
+/binaries/linux/coverage-runtime-*.tar.gz.sha256

@@ -33,3 +33,16 @@ The specification is an explicit Linux x86_64 package list, not a list
 of dependencies to resolve dynamically. The packed runtime archive can be extracted and
 relocated as described in the main README. Only build and setup require a
 package manager; the installed runtime executes directly.
+
+## Coverage runtime
+
+The GC correction and BAM processing use deepTools 3.5.6 and samtools 1.21
+from `coverage/` (Linux x86_64). The separate relocatable runtime archive is
+`coverage-runtime-linux-x86_64.tar.gz`; recreate the exact package set with:
+
+```sh
+micromamba create -p "$PWD/binaries/linux/coverage" --file binaries/linux/coverage-runtime-linux-64.txt
+```
+
+See the main README for unpacking and relocation. No activation is required
+during analysis.
