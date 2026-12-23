@@ -6,7 +6,7 @@ use Cwd qw(abs_path);
 use File::Basename qw(dirname);
 use CCNE::MappingPlots qw(write_mapping_plots);
 use CCNE::MappingQC qw(find_repeat_groups collect_mapping_quality add_group_depth group_histogram);
-our @EXPORT_OK = qw(estimate_copy_numbers);
+our @EXPORT_OK = qw(estimate_copy_numbers read_genes);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
 # Padding prevents alignments across artificial contig junctions.

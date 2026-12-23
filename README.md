@@ -673,3 +673,39 @@ still affect estimates at repeated sequences.
 
 When the switch is off, CCNE skips the raw depth export and all SVG
 generation. The gene copy-number calculation uses the same method.
+
+### Optional contig and gene sequence-origin prediction
+
+Use `--predict-origin` to run MOB-suite 3.1.9 MOB-recon on the original
+assembly. This step is optional because MOB-suite has a separate runtime
+and database. The bundled executable is looked up in
+`binaries/linux/mob-suite/bin/mob_recon`. A fully initialized database
+must be available in `db/mob-suite/`, or set its path explicitly with
+`--origin-db PATH`. If the database is absent or incomplete, CCNE stops
+before starting the requested analysis.
+
+```sh
+bin/ccne-genome --in samples.tsv --out origin-results --cpus 4 --predict-origin
+```
+
+To perform origin prediction along with assembly and annotation only,
+add `--annotation-only`. Output per sample:
+
+- `contig_origin.tsv`: one row for every contig with length, predicted origin,
+  raw MOB-recon molecule type, prediction status and filtering reason.
+- `gene_origin.tsv`: one row for every reported gene feature with ID, assembly
+  contig, coordinates and its contig's predicted origin.
+- `mob_recon/contig_report.txt`: original MOB-recon report.
+
+The output origin categories are `plasmid_predicted`, `chromosome_candidate`
+and `unknown`. MOB-recon initializes non-plasmid assignments as chromosome;
+CCNE treats these calls as chromosome candidates. Contigs shorter than
+MOB-recon's 1000 bp classification setting, filtered contigs, and contigs
+without a report entry are marked unknown. A contig-derived gene label is
+a source prediction, and an assembly may contain fragmented or ambiguous
+replicons.
+
+Setup information for the runtime and database is in
+`binaries/linux/README.md`. See the official
+[MOB-suite repository](https://github.com/phac-nml/mob-suite) for database
+and tool documentation.

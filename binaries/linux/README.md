@@ -46,3 +46,30 @@ micromamba create -p "$PWD/binaries/linux/coverage" --file binaries/linux/covera
 
 See the main README for unpacking and relocation. No activation is required
 during analysis.
+
+## Optional MOB-suite runtime
+
+MOB-recon (MOB-suite 3.1.9) provides contig-level source predictions when
+CCNE is run with `--predict-origin`. Install or extract the Linux x86_64
+runtime into `binaries/linux/mob-suite/`. A compatible initialized MOB-suite
+database is managed separately in `db/mob-suite/`.
+
+To build the runtime from packages:
+
+```sh
+micromamba create -p "$PWD/binaries/linux/mob-suite" -c conda-forge -c bioconda --strict-channel-priority mob_suite=3.1.9 python=3.11
+```
+
+MOB-suite's package installation may initialize the default database
+within its runtime. Use an initialized database directory of your choice
+with CCNE's `--origin-db`, or initialize your own database directory once
+with the bundled executable:
+
+```sh
+mkdir -p db/mob-suite
+PATH="$PWD/binaries/linux/mob-suite/bin:$PATH" binaries/linux/mob-suite/bin/mob_init -d "$PWD/db/mob-suite"
+```
+
+Routine CCNE analyses use the bundled runtime directly and do not require
+Conda activation. The official MOB-suite database archive is hosted at
+https://zenodo.org/records/10304948.

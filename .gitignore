@@ -51,3 +51,9 @@ inc/
 /binaries/linux/coverage/
 /binaries/linux/coverage-runtime-*.tar.gz
 /binaries/linux/coverage-runtime-*.tar.gz.sha256
+
+# Installed MOB-suite runtime and external origin-prediction database
+/binaries/linux/mob-suite/
+/binaries/linux/mob-suite-runtime-*.tar.gz
+/binaries/linux/mob-suite-runtime-*.tar.gz.sha256
+/db/mob-suite

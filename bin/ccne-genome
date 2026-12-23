@@ -11,8 +11,9 @@ use Cwd qw(abs_path);
 use FindBin;
 use lib "$FindBin::RealBin/../lib";
 use CCNE::GenomeDepth qw(estimate_copy_numbers);
+use CCNE::SequenceOrigin qw(predict_sequence_origin);
 
-my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping);
+my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db);
 my $cpus = 1;
 my $min_mapq = 20;
 my $min_confident_fraction = 0.8;
@@ -21,6 +22,7 @@ my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
                    [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
                    [--min-mapq 20] [--min-confident-fraction 0.8]
+                   [--predict-origin] [--origin-db PATH]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
 Uses the bundled SPAdes and annotation tools if available, then searches PATH.
@@ -34,11 +36,13 @@ independent estimation (default MAPQ >= 20 and confident fraction >= 0.8).
 Use --annotation-only to stop after assembly and annotation.
 Use --plot-mapping to write one full-contig SVG per contig and one per gene
 with its interval highlighted (default off).
+Use --predict-origin for optional MOB-recon contig and gene origin predictions.
 Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
     'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
     'min-mapq=i' => \$min_mapq, 'min-confident-fraction=f' => \$min_confident_fraction,
+    'predict-origin' => \$predict_origin, 'origin-db=s' => \$origin_db,
     'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'help' => \$help) or die $usage;
 if ($help) { print $usage; exit 0 }
 die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
@@ -51,6 +55,7 @@ die "--bakta-db requires --annotator bakta\n"
     if defined $bakta_db && $annotator ne 'bakta';
 die "--plot-mapping requires copy number analysis; remove --annotation-only\n"
     if $plot_mapping && $annotation_only;
+die "--origin-db requires --predict-origin\n" if defined $origin_db && !$predict_origin;
 
 open my $manifest, '<', $input or die "$input: $!\n";
 my $base = dirname(abs_path($input));
@@ -105,6 +110,20 @@ unless ($annotation_only) {
         $coverage_tools{$name} = -f $path && -x _ ? abs_path($path) : executable($name);
     }
 }
+my $mob_recon;
+if ($predict_origin) {
+    my $path = File::Spec->catfile($FindBin::RealBin, '..', 'binaries', $^O,
+        'mob-suite', 'bin', 'mob_recon');
+    $mob_recon = -f $path && -x _ ? abs_path($path) : executable('mob_recon');
+    $origin_db //= File::Spec->catdir($FindBin::RealBin, '..', 'db', 'mob-suite');
+    for my $file (qw(status.txt ncbi_plasmid_full_seqs.fas ncbi_plasmid_full_seqs.fas.msh
+        clusters.txt rep.dna.fas repetitive.dna.fas mob.proteins.faa mpf.proteins.faa
+        orit.fas taxa.sqlite host_range_literature_plasmidDB.txt)) {
+        die "MOB-suite database not initialized: $origin_db/$file (see README.md)\n"
+            unless -f "$origin_db/$file" && -r _ && -s _;
+    }
+    $origin_db = abs_path($origin_db);
+}
 make_path(dirname($out));
 mkdir $out or die "Cannot create new output directory $out: $!\n";
 sub run_tool {
@@ -149,6 +168,11 @@ for my $job (@jobs) {
         } else {
             run_tool($annotation_tool, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',
                 '-o', "$tmp/genes.gff", '-d', "$tmp/genes.fna", '-a', "$tmp/proteins.faa");
+        }
+        if ($predict_origin) {
+            predict_sequence_origin(sample => $id, sample_dir => $tmp, assembly => $assembly,
+                gff => "$tmp/genes.gff", mob_recon => $mob_recon, database => $origin_db,
+                threads => $cpus, run => \&run_tool);
         }
         unless ($annotation_only) {
             estimate_copy_numbers(sample => $id, sample_dir => $tmp,
