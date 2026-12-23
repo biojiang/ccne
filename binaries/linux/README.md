@@ -32,7 +32,9 @@ micromamba create -p "$PWD/binaries/linux/bakta" --file binaries/linux/bakta-run
 The specification is an explicit Linux x86_64 package list, not a list
 of dependencies to resolve dynamically. The packed runtime archive can be extracted and
 relocated as described in the main README. Only build and setup require a
-package manager; the installed runtime executes directly.
+package manager; the installed runtime executes directly. Bakta 1.11.4
+uses PyHMMER 0.11.4; PyHMMER 0.12 changes the name/accession attributes
+to strings and is incompatible with its byte-decoding code.
 
 ## Coverage runtime
 
