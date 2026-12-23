@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 use Getopt::Long qw(GetOptions);
-use File::Basename qw(dirname);
+use File::Basename qw(dirname basename);
 use File::Spec;
 use File::Path qw(make_path);
 use File::Temp qw(tempdir);
@@ -12,6 +12,7 @@ use FindBin;
 use lib "$FindBin::RealBin/../lib";
 use CCNE::GenomeDepth qw(estimate_copy_numbers);
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
+use CCNE::BatchSummary qw(write_batch_summary);
 
 my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db);
 my $cpus = 1;
@@ -37,6 +38,7 @@ Use --annotation-only to stop after assembly and annotation.
 Use --plot-mapping to write one full-contig SVG per contig and one per gene
 with its interval highlighted (default off).
 Use --predict-origin for optional MOB-recon contig and gene origin predictions.
+Batch-level TSV reports are written to _summary/ after all samples finish.
 Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
@@ -132,10 +134,12 @@ sub run_tool {
     die "$cmd[0] failed (wait status $?)\n" if $? != 0;
 }
 my $failed = 0;
+my @sample_runs;
 for my $job (@jobs) {
     my ($id, $r1, $r2, $provided) = @$job;
+    my $started = time;
     my $tmp = tempdir(".$id-XXXXXX", DIR => $out);
-    eval {
+    my $success = eval {
         my $assembly = "$tmp/assembly.fasta";
         if (defined $provided) {
             copy($provided, $assembly) or die "Copy assembly: $!\n";
@@ -183,6 +187,21 @@ for my $job (@jobs) {
         }
         rename $tmp, "$out/$id" or die "Publish sample: $!\n";
         1;
-    } or do { warn "$id: $@ (partial files: $tmp)\n"; ++$failed };
+    };
+    my $error = $@;
+    my $status = $success ? 'completed' : 'failed';
+    if (!$success) {
+        warn "$id: $error (partial files: $tmp)\n";
+        ++$failed;
+    }
+    push @sample_runs, {
+        sample_id => $id, run_status => $status,
+        result_dir => $success ? $id : basename($tmp),
+        assembly_method => defined($provided) ? 'provided' : 'spades',
+        elapsed_seconds => time - $started, error => $error,
+    };
 }
+my $summary = write_batch_summary(output_dir => $out, samples => \@sample_runs,
+    annotator => $annotator, copy_numbers => !$annotation_only, predict_origin => $predict_origin);
+print "Batch summary: $summary\n";
 exit($failed ? 1 : 0);

@@ -6,7 +6,7 @@ use Cwd qw(abs_path);
 use File::Basename qw(dirname);
 use CCNE::MappingPlots qw(write_mapping_plots);
 use CCNE::MappingQC qw(find_repeat_groups collect_mapping_quality add_group_depth group_histogram);
-our @EXPORT_OK = qw(estimate_copy_numbers read_genes);
+our @EXPORT_OK = qw(estimate_copy_numbers read_genes gene_copy_number_columns repeat_group_columns);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
 # Padding prevents alignments across artificial contig junctions.
@@ -159,6 +159,21 @@ sub depth_histograms {
     die "Depth does not cover combined reference\n" unless $previous_end == $reference_length;
 }
 
+sub gene_copy_number_columns {
+    return qw(sample_id gene_id contig start end strand feature_type
+        length gene_median_depth contig_median_depth reference_median_depth copy_number_estimate
+        contig_copy_number_estimate gene_to_contig_depth_ratio covered_fraction status
+        observed_gene_depth_ratio repeat_group_id raw_alignments confident_alignments
+        mapq0_alignments confident_alignment_fraction low_or_unavailable_mapq_fraction
+        mapq0_alignment_fraction min_mapq min_confident_fraction);
+}
+
+sub repeat_group_columns {
+    return qw(sample_id repeat_group_id member_count
+        exact_sequence_occurrences sequence_length summed_median_depth reference_median_depth
+        group_copy_number_estimate group_covered_fraction status);
+}
+
 sub report_copy_numbers {
     my ($sample, $output, $contigs, $genes, $min_mapq, $min_confident_fraction) = @_;
     my (%genome_hist, $length);
@@ -169,12 +184,7 @@ sub report_copy_numbers {
     }
     my $reference_depth = median_depth(\%genome_hist, $length);
     open my $out, '>', $output or die "$output: $!\n";
-    print {$out} join("\t", qw(sample_id gene_id contig start end strand feature_type
-        length gene_median_depth contig_median_depth reference_median_depth copy_number_estimate
-        contig_copy_number_estimate gene_to_contig_depth_ratio covered_fraction status
-        observed_gene_depth_ratio repeat_group_id raw_alignments confident_alignments
-        mapq0_alignments confident_alignment_fraction low_or_unavailable_mapq_fraction
-        mapq0_alignment_fraction min_mapq min_confident_fraction)), "\n";
+    print {$out} join("\t", gene_copy_number_columns()), "\n";
     my %contig_depths = map { $_ => median_depth($contigs->{$_}{hist}, $contigs->{$_}{length}) }
         keys %$contigs;
     for my $gene (@$genes) {
@@ -218,9 +228,7 @@ sub report_copy_numbers {
 sub report_repeat_groups {
     my ($sample, $output, $groups, $reference_depth) = @_;
     open my $out, '>', $output or die "$output: $!\n";
-    print {$out} join("\t", qw(sample_id repeat_group_id member_count
-        exact_sequence_occurrences sequence_length summed_median_depth reference_median_depth
-        group_copy_number_estimate group_covered_fraction status)), "\n";
+    print {$out} join("\t", repeat_group_columns()), "\n";
     for my $group (@$groups) {
         my ($median, $coverage) = ('NA', 'NA');
         unless ($group->{overlapping_loci}) {

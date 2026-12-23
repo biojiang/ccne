@@ -562,6 +562,43 @@ directory on every run.
 A tool failure leaves the partial files in a hidden directory for inspection,
 continues with the remaining samples, and produces a nonzero batch exit status.
 
+### Batch result summary
+
+After all samples in the manifest finish, CCNE writes a cross-sample report
+directory automatically:
+
+```text
+results/
+  <sample_id>/
+  _summary/
+    sample_summary.tsv
+    gene_copy_number.tsv
+    repeat_gene_groups.tsv
+    contig_origin.tsv       # With --predict-origin
+    gene_origin.tsv         # With --predict-origin
+    gene_features.tsv      # With --annotation-only instead of copy number reports
+```
+
+`sample_summary.tsv` records one row per input sample in manifest order,
+including completed and failed samples, the relative result directory,
+assembly method and size, contig count, N50, predicted feature count,
+reference depth, independent and unresolved gene estimates, repeat group
+counts, optional contig-origin counts, and any failure reason.
+
+The long tables retain the complete per-sample report columns. A gene is
+identified by `sample_id + gene_id`, and a repeat group by
+`sample_id + repeat_group_id`. Group estimates are reported once per group
+in the separate group table. Values such as NA and QC statuses are preserved.
+A failed sample's partial outputs are retained in its hidden task directory;
+only completed samples contribute result rows. Metrics for failed or
+unrequested analysis stages are NA. An empty result table still has its
+header, including if all samples fail.
+
+With `--annotation-only`, the summary contains the gene-feature long table
+instead of the two copy-number tables. With `--predict-origin`, both origin
+tables are included. The summary folder is published only after the input
+report headers, sample IDs and sample-local identifier sets have been checked.
+
 ### Genome-wide copy number report
 
 The workflow quality-controls paired reads, aligns them with BWA to a

@@ -5,7 +5,7 @@ use Exporter qw(import);
 use Cwd qw(abs_path);
 use File::Basename qw(dirname);
 use CCNE::GenomeDepth qw(read_genes);
-our @EXPORT_OK = qw(predict_sequence_origin);
+our @EXPORT_OK = qw(predict_sequence_origin assembly_contigs contig_origin_columns gene_origin_columns);
 
 # Read all original contig IDs, including sequences too short for MOB-recon.
 sub assembly_contigs {
@@ -84,12 +84,21 @@ sub classify_origin {
     return ('unknown', $raw_type, 'unclassified', $filter);
 }
 
+sub contig_origin_columns {
+    return qw(sample_id contig contig_length predicted_origin
+        mob_recon_molecule_type prediction_status mob_recon_filtering_reason);
+}
+
+sub gene_origin_columns {
+    return qw(sample_id gene_id contig start end strand feature_type
+        predicted_origin mob_recon_molecule_type prediction_status mob_recon_filtering_reason);
+}
+
 sub write_origin_tables {
     my ($sample, $sample_dir, $contigs, $order, $genes, $reported) = @_;
     my %origins;
     open my $contig_out, '>', "$sample_dir/contig_origin.tsv" or die "Contig origin report: $!\n";
-    print {$contig_out} join("\t", qw(sample_id contig contig_length predicted_origin
-        mob_recon_molecule_type prediction_status mob_recon_filtering_reason)), "\n";
+    print {$contig_out} join("\t", contig_origin_columns()), "\n";
     for my $id (@$order) {
         my @origin = classify_origin($contigs->{$id}, $reported->{$id});
         $origins{$id} = \@origin;
@@ -98,8 +107,7 @@ sub write_origin_tables {
     close $contig_out or die "Write contig origin report: $!\n";
 
     open my $gene_out, '>', "$sample_dir/gene_origin.tsv" or die "Gene origin report: $!\n";
-    print {$gene_out} join("\t", qw(sample_id gene_id contig start end strand feature_type
-        predicted_origin mob_recon_molecule_type prediction_status mob_recon_filtering_reason)), "\n";
+    print {$gene_out} join("\t", gene_origin_columns()), "\n";
     for my $gene (@$genes) {
         my $origin = $origins{$gene->{contig}};
         die "Missing origin for $gene->{contig}\n" unless $origin;
