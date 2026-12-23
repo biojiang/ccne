@@ -74,7 +74,7 @@ sub classify_origin {
     return ('unknown', $raw_type, 'short_contig', $filter) if $contig->{length} < 1000;
     return ('unknown', $raw_type, 'not_reported', $filter) unless $record;
     return ('unknown', $raw_type, 'filtered', $filter)
-        if length($filter) && $filter ne 'none';
+        if length($filter) && $filter ne 'none' && $filter ne '-';
     return ('plasmid_predicted', $raw_type, 'mob_recon_assignment', $filter)
         if $raw_type eq 'plasmid';
     # MOB-recon chromosome calls can mean that no plasmid assignment was
