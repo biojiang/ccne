@@ -37,7 +37,10 @@ is(scalar @$genes, 3, 'all predicted features are retained');
 
 CCNE::GenomeDepth::depth_histograms({bedtools => "$dir/bedtools"},
     $dir, $contigs, $order, $genes, $length);
-CCNE::GenomeDepth::report_copy_numbers('demo', "$dir/report.tsv", $contigs, $genes);
+for my $gene (@$genes) {
+    @{$gene}{qw(raw_alignments confident_alignments mapq0_alignments)} = (10, 10, 0);
+}
+CCNE::GenomeDepth::report_copy_numbers('demo', "$dir/report.tsv", $contigs, $genes, 20, 0.8);
 open my $report, '<', "$dir/report.tsv" or die $!;
 chomp(my $header = <$report>);
 my @columns = split /\t/, $header;

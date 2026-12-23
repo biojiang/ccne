@@ -14,10 +14,13 @@ use CCNE::GenomeDepth qw(estimate_copy_numbers);
 
 my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping);
 my $cpus = 1;
+my $min_mapq = 20;
+my $min_confident_fraction = 0.8;
 my $annotator = 'bakta';
 my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
                    [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
+                   [--min-mapq 20] [--min-confident-fraction 0.8]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
 Uses the bundled SPAdes and annotation tools if available, then searches PATH.
@@ -25,7 +28,9 @@ Bakta is the default annotator; --annotator prodigal selects the fast CDS-only m
 Bakta requires a compatible database (--bakta-db, BAKTA_DB or db/bakta/db-light).
 Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
 Bakta mode also retains its full annotation output in bakta/.
-By default CCNE estimates copy numbers using GC-corrected read depth.
+CCNE estimates copy numbers using GC-corrected read depth and reports exact repeat groups.
+A gene requires the configured fraction of confident primary alignments for
+independent estimation (default MAPQ >= 20 and confident fraction >= 0.8).
 Use --annotation-only to stop after assembly and annotation.
 Use --plot-mapping to write one full-contig SVG per contig and one per gene
 with its interval highlighted (default off).
@@ -33,9 +38,13 @@ Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
     'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
+    'min-mapq=i' => \$min_mapq, 'min-confident-fraction=f' => \$min_confident_fraction,
     'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'help' => \$help) or die $usage;
 if ($help) { print $usage; exit 0 }
 die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
+die "--min-mapq must be from 1 to 254\n" unless $min_mapq >= 1 && $min_mapq <= 254;
+die "--min-confident-fraction must be greater than 0 and at most 1\n"
+    unless $min_confident_fraction > 0 && $min_confident_fraction <= 1;
 die "Unknown annotator: $annotator (choose bakta or prodigal)\n"
     unless $annotator eq 'bakta' || $annotator eq 'prodigal';
 die "--bakta-db requires --annotator bakta\n"
@@ -145,7 +154,8 @@ for my $job (@jobs) {
             estimate_copy_numbers(sample => $id, sample_dir => $tmp,
                 assembly => $assembly, gff => "$tmp/genes.gff",
                 r1 => $r1, r2 => $r2, threads => $cpus,
-                tools => \%coverage_tools, run => \&run_tool, plot_mapping => $plot_mapping);
+                tools => \%coverage_tools, run => \&run_tool, plot_mapping => $plot_mapping,
+                min_mapq => $min_mapq, min_confident_fraction => $min_confident_fraction);
         }
         rename $tmp, "$out/$id" or die "Publish sample: $!\n";
         1;

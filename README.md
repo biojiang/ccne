@@ -577,19 +577,64 @@ Each sample's `gene_copy_number.tsv` contains:
 
 - `gene_median_depth`, `contig_median_depth`, `reference_median_depth`:
   GC-corrected median depths at three coordinate scales.
-- `copy_number_estimate`: gene median divided by the whole-assembly median.
+- `copy_number_estimate`: independently supported gene median divided by
+  the whole-assembly median. Unresolved estimates are recorded as NA.
+  `observed_gene_depth_ratio` retains the measured ratio for inspection.
 - `contig_copy_number_estimate`: contig median divided by the whole-assembly
   median; a contig-level abundance estimate shared by genes on that contig.
 - `gene_to_contig_depth_ratio`: gene median divided by its contig median.
 - `covered_fraction` and `status`: fraction of the gene interval with
-  positive corrected coverage and basic coverage status. A zero denominator
-  produces NA. Numeric estimates are ratios and can be fractional.
+  positive corrected coverage and QC status. A zero denominator produces
+  NA. Numeric estimates are ratios and can be fractional.
 
-Primary mapped alignments are used for depth. Identical or near-identical
-sequences may receive ambiguous read assignments, so these interval-depth
-estimates have not yet been validated for individual repeated loci.
+Primary mapped alignments are used for depth. Independent gene estimates
+are subject to the mapping-quality and repeat-group checks described below.
 The `coverage/` directory retains QC logs, the GC frequency file,
 corrected BAM, depth bedgraph, and the original-to-combined coordinate table.
+
+### Repeat groups and mapping-quality checks
+
+CCNE groups annotated features with identical nucleotide sequences,
+including reverse complements, and assigns them a sample-local
+`repeat_group_id`. An individual estimate is withheld for members of an
+exact repeat group. The separate `repeat_gene_groups.tsv` reports one row
+per group, including its number of annotated members and exact sequence
+occurrences. To estimate the group total, corrected depth profiles are
+aligned in a common sequence orientation, summed at corresponding bases
+and then summarized by their median. The group median is divided by the
+same whole-assembly median used for single-locus estimates. Groups with
+overlapping annotated intervals or extra exact sequence occurrences
+elsewhere in the assembly have an NA group estimate.
+
+CCNE also counts the primary alignment records overlapping each annotated
+gene before GC correction and reports:
+
+- `raw_alignments`, `confident_alignments`, `mapq0_alignments`.
+- `confident_alignment_fraction`, `low_or_unavailable_mapq_fraction`, and
+  `mapq0_alignment_fraction` among its raw alignment records.
+- `status` and `observed_gene_depth_ratio` so the underlying measurements
+  remain available when an independent estimate is withheld.
+
+The confidence criteria are configurable:
+
+```sh
+bin/ccne-genome --in samples.tsv --out results --cpus 4 --min-mapq 20 --min-confident-fraction 0.8
+```
+
+The defaults use MAPQ 20 and require at least 80% of overlapping primary
+alignment records to have an available mapping quality at or above that
+threshold. These are operational QC thresholds. MAPQ is evidence of
+mapping confidence, and a low score can have causes beyond repeated
+sequence. Low-confidence features receive an NA independent estimate.
+Zero coverage, ambiguous reference bases and zero reference depth are
+also reported as separate statuses.
+
+The group estimate describes summed depth assigned to exact annotated
+sequence matches. Sequence similarity outside those exact groups and
+alignment ambiguity between groups can still affect the measurement.
+Near-identical repeats are flagged through their mapping-quality evidence.
+Group-level estimates can be fractional and their accuracy requires
+validation with reference data.
 
 ### Optional read-mapping depth plots
 
@@ -614,7 +659,8 @@ in the original contig's coordinates. Dashed lines on the corrected panel
 indicate the whole-assembly and contig medians. Each gene graphic spans the
 entire contig that contains the gene. Red rectangles on both depth panels
 mark the gene's exact interval and the mapping depth within that interval.
-The subtitle shows its median depth and copy number estimate. The plot index
+The subtitle shows its median depth, copy number estimate, and QC status;
+when applicable, it also shows the repeat group identifier. The plot index
 maps the original IDs and coordinates to individual files.
 
 Short intervals are displayed at single-base resolution. Long intervals

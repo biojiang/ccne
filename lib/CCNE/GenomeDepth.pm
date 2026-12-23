@@ -5,6 +5,7 @@ use Exporter qw(import);
 use Cwd qw(abs_path);
 use File::Basename qw(dirname);
 use CCNE::MappingPlots qw(write_mapping_plots);
+use CCNE::MappingQC qw(find_repeat_groups collect_mapping_quality add_group_depth group_histogram);
 our @EXPORT_OK = qw(estimate_copy_numbers);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
@@ -122,7 +123,7 @@ sub depth_histograms {
     my @intervals = (
         map({ {begin => $_->{start}, end => $_->{end}, hist => $_->{hist}} }
             map { $contigs->{$_} } @$order),
-        map({ {begin => $_->{ref_start}, end => $_->{ref_end}, hist => $_->{hist}} } @$genes)
+        map({ {begin => $_->{ref_start}, end => $_->{ref_end}, hist => $_->{hist}, gene => $_} } @$genes)
     );
     @intervals = sort { $a->{begin} <=> $b->{begin} || $a->{end} <=> $b->{end} } @intervals;
     open my $depth, '-|', $tools->{bedtools}, 'genomecov', '-ibam',
@@ -146,7 +147,11 @@ sub depth_histograms {
         for my $interval (@active) {
             my $overlap_start = $start > $interval->{begin} ? $start : $interval->{begin};
             my $overlap_end = $end < $interval->{end} ? $end : $interval->{end};
-            $interval->{hist}{$value} += $overlap_end - $overlap_start if $overlap_end > $overlap_start;
+            next unless $overlap_end > $overlap_start;
+            $interval->{hist}{$value} += $overlap_end - $overlap_start;
+            if ($interval->{gene} && $interval->{gene}{repeat_group}) {
+                add_group_depth($interval->{gene}, $overlap_start, $overlap_end, $value);
+            }
         }
     }
     close $depth or die "bedtools genomecov failed (status $?)\n";
@@ -155,7 +160,7 @@ sub depth_histograms {
 }
 
 sub report_copy_numbers {
-    my ($sample, $output, $contigs, $genes) = @_;
+    my ($sample, $output, $contigs, $genes, $min_mapq, $min_confident_fraction) = @_;
     my (%genome_hist, $length);
     $length = 0;
     for my $contig (values %$contigs) {
@@ -166,7 +171,10 @@ sub report_copy_numbers {
     open my $out, '>', $output or die "$output: $!\n";
     print {$out} join("\t", qw(sample_id gene_id contig start end strand feature_type
         length gene_median_depth contig_median_depth reference_median_depth copy_number_estimate
-        contig_copy_number_estimate gene_to_contig_depth_ratio covered_fraction status)), "\n";
+        contig_copy_number_estimate gene_to_contig_depth_ratio covered_fraction status
+        observed_gene_depth_ratio repeat_group_id raw_alignments confident_alignments
+        mapq0_alignments confident_alignment_fraction low_or_unavailable_mapq_fraction
+        mapq0_alignment_fraction min_mapq min_confident_fraction)), "\n";
     my %contig_depths = map { $_ => median_depth($contigs->{$_}{hist}, $contigs->{$_}{length}) }
         keys %$contigs;
     for my $gene (@$genes) {
@@ -174,17 +182,62 @@ sub report_copy_numbers {
         $gene->{median_depth} = $depth;
         my $contig_depth = $contig_depths{$gene->{contig}};
         my $coverage = 1 - ($gene->{hist}{0} // 0) / $gene->{length};
+        my $raw = $gene->{raw_alignments};
+        my $confident = $gene->{confident_alignments};
+        my $mapq0 = $gene->{mapq0_alignments};
+        die "Missing mapping quality counts: $gene->{id}\n"
+            unless defined($raw) && defined($confident) && defined($mapq0);
+        my $fraction = $raw ? $confident / $raw : undef;
         my $status = !$reference_depth ? 'zero_reference_depth'
-            : !$coverage ? 'no_coverage' : 'estimated';
-        my $copy_number = $reference_depth ? sprintf('%.4f', $depth / $reference_depth) : 'NA';
+            : $gene->{ambiguous_sequence} ? 'ambiguous_sequence'
+            : $gene->{repeat_group} ? 'repeat_group'
+            : !$coverage ? 'no_coverage'
+            : !$raw ? 'no_mapping_evidence'
+            : $fraction < $min_confident_fraction ? 'low_mapping_confidence'
+            : 'estimated';
+        my $observed_ratio = $reference_depth ? sprintf('%.4f', $depth / $reference_depth) : 'NA';
+        my $copy_number = $status eq 'estimated' ? $observed_ratio : 'NA';
+        $gene->{copy_number_estimate} = $copy_number;
+        $gene->{status} = $status;
         my $contig_copy = $reference_depth ? sprintf('%.4f', $contig_depth / $reference_depth) : 'NA';
         my $local_ratio = $contig_depth ? sprintf('%.4f', $depth / $contig_depth) : 'NA';
         print {$out} join("\t", $sample, @{$gene}{qw(id contig start end strand type length)},
             $depth, $contig_depth, $reference_depth, $copy_number,
-            $contig_copy, $local_ratio, sprintf('%.4f', $coverage), $status), "\n";
+            $contig_copy, $local_ratio, sprintf('%.4f', $coverage), $status,
+            $observed_ratio, $gene->{repeat_group} ? $gene->{repeat_group}{id} : 'NA',
+            $raw, $confident, $mapq0,
+            defined($fraction) ? sprintf('%.4f', $fraction) : 'NA',
+            defined($fraction) ? sprintf('%.4f', 1 - $fraction) : 'NA',
+            $raw ? sprintf('%.4f', $mapq0 / $raw) : 'NA',
+            $min_mapq, $min_confident_fraction), "\n";
     }
     close $out or die "Write copy numbers: $!\n";
     return ($reference_depth, \%contig_depths);
+}
+
+sub report_repeat_groups {
+    my ($sample, $output, $groups, $reference_depth) = @_;
+    open my $out, '>', $output or die "$output: $!\n";
+    print {$out} join("\t", qw(sample_id repeat_group_id member_count
+        exact_sequence_occurrences sequence_length summed_median_depth reference_median_depth
+        group_copy_number_estimate group_covered_fraction status)), "\n";
+    for my $group (@$groups) {
+        my ($median, $coverage) = ('NA', 'NA');
+        unless ($group->{overlapping_loci}) {
+            my $hist = group_histogram($group);
+            $median = median_depth($hist, $group->{length});
+            $coverage = 1 - ($hist->{0} // 0) / $group->{length};
+        }
+        my $status = $group->{overlapping_loci} ? 'overlapping_annotations'
+            : $group->{additional_matches} ? 'additional_exact_matches'
+            : !$reference_depth ? 'zero_reference_depth'
+            : !$coverage ? 'no_coverage' : 'estimated_group';
+        my $ratio = $status eq 'estimated_group' ? sprintf('%.4f', $median / $reference_depth) : 'NA';
+        print {$out} join("\t", $sample, @{$group}{qw(id members exact_occurrences length)},
+            $median, $reference_depth, $ratio,
+            $coverage eq 'NA' ? 'NA' : sprintf('%.4f', $coverage), $status), "\n";
+    }
+    close $out or die "Write repeat group report: $!\n";
 }
 
 sub estimate_copy_numbers {
@@ -197,6 +250,7 @@ sub estimate_copy_numbers {
     my ($contigs, $order, $effective, $reference_length) =
         build_reference($args{assembly}, $dir);
     my $genes = read_genes($args{gff}, $contigs);
+    my $groups = find_repeat_groups("$dir/reference.fasta", $genes);
     my $threads = $args{threads};
 
     # Reuse ccne-acc's bundled read QC programs. Run the pipeline in the
@@ -215,6 +269,7 @@ sub estimate_copy_numbers {
         'ccne-map', $tools->{bwa}, $threads, "$dir/reference.fasta", @reads,
         $tools->{samtools}, "$dir/raw.bam");
     $run->($tools->{samtools}, 'index', "$dir/raw.bam");
+    collect_mapping_quality($tools, $dir, $genes, $args{min_mapq});
     $run->($tools->{faToTwoBit}, "$dir/reference.fasta", "$dir/reference.2bit");
 
     # Use the original ccne-acc GC correction method, with padded junctions
@@ -235,7 +290,10 @@ sub estimate_copy_numbers {
         '-o', "$dir/corrected.bam");
     depth_histograms($tools, $dir, $contigs, $order, $genes, $reference_length);
     my ($reference_depth, $contig_depths) =
-        report_copy_numbers($args{sample}, "$args{sample_dir}/gene_copy_number.tsv", $contigs, $genes);
+        report_copy_numbers($args{sample}, "$args{sample_dir}/gene_copy_number.tsv",
+            $contigs, $genes, $args{min_mapq}, $args{min_confident_fraction});
+    report_repeat_groups($args{sample}, "$args{sample_dir}/repeat_gene_groups.tsv",
+        $groups, $reference_depth);
     if ($args{plot_mapping}) {
         write_mapping_plots(sample => $args{sample}, sample_dir => $args{sample_dir},
             coverage_dir => $dir, bedtools => $tools->{bedtools}, contigs => $contigs,

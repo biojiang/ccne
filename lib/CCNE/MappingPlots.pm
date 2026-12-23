@@ -255,8 +255,11 @@ sub write_mapping_plots {
 
         for my $gene (@{$genes_by_contig{$contig_id} // []}) {
             my $filename = 'genes/' . plot_filename(++$gene_index, $gene->{id});
-            my $ratio = $ref_depth ? sprintf('%.4f', $gene->{median_depth} / $ref_depth) : 'NA';
+            my $ratio = $gene->{copy_number_estimate}
+                // ($ref_depth ? sprintf('%.4f', $gene->{median_depth} / $ref_depth) : 'NA');
             my $subtitle = "$contig_id: $gene->{start}-$gene->{end} ($gene->{strand}); gene median: $gene->{median_depth}; copy number: $ratio";
+            $subtitle .= "; status: $gene->{status}" if defined $gene->{status};
+            $subtitle .= " ($gene->{repeat_group}{id})" if $gene->{repeat_group};
             write_svg("$dir/$filename", \@raw_profile, \@corrected_profile, "$args{sample} / gene $gene->{id}",
                 $subtitle, 1, $contig->{length}, $ref_depth, $contig_depth, $gene);
             print {$index} join("\t", 'gene', $gene->{id}, $contig_id,
