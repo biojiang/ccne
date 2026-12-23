@@ -599,6 +599,65 @@ instead of the two copy-number tables. With `--predict-origin`, both origin
 tables are included. The summary folder is published only after the input
 report headers, sample IDs and sample-local identifier sets have been checked.
 
+### Cross-sample orthogroup copy-number matrix
+
+For batches of isolates of the **same bacterial species**, CCNE can run
+Panaroo 1.8.1 on the existing CDS annotations to infer pangenome gene
+clusters (orthogroups) using sequence similarity and genomic context.
+
+For a new batch:
+
+```sh
+bin/ccne-genome --in samples.tsv --out results --cpus 4 --orthogroup-matrix
+```
+
+For an existing completed CCNE batch, run the matrix step independently:
+
+```sh
+bin/ccne-matrix --in results --cpus 4
+# Optional alternative destination:
+bin/ccne-matrix --in results --out matrix-results --cpus 4
+```
+
+The default destination is `results/_summary/orthogroup_matrix/`. This
+step requires copy-number reports and at least two completed samples with
+CDS annotations. CCNE normalizes sample and CDS identifiers in GFF3 inputs
+for Panaroo while retaining their original coordinates and the ID mapping.
+The analysis uses Panaroo's sensitive cleaning mode, removes invalid CDS
+annotations, and disables gene refinding so every assigned member has an
+existing CCNE copy-number measurement. Panaroo's default paralog splitting
+is retained. Non-CDS features and CDS that Panaroo cannot assign are
+listed in the output rather than assigned to a numerical orthogroup matrix.
+
+Important outputs:
+
+| File | Contents |
+|---|---|
+| `orthogroup_copy_number_matrix.tsv` | Panaroo orthogroups as rows, input samples as columns |
+| `orthogroup_status_matrix.tsv` | Quantification or detection status for each matrix cell |
+| `orthogroup_members.tsv` | Assigned CDS, original sample/gene identifiers, Panaroo identifiers and gene-level measurements |
+| `orthogroup_summary.tsv` | Number of assigned CDS and samples per orthogroup |
+| `unassigned_genes.tsv` | Non-CDS features or CDS omitted by Panaroo |
+| `panaroo_samples.tsv` | Sample identifier mapping and CDS assignment counts |
+
+The original Panaroo output and normalized GFF3 files are retained for
+reproducibility. In each sample, the numerical orthogroup estimate is the
+sum of its independent gene estimates and any fully contained numerical
+repeat-group estimates, each counted once. If a repeat group spans more
+than one orthogroup or includes an unassigned member, the affected matrix
+cells are NA with `unresolved_repeat_group` status. Gene estimates withheld
+by CCNE and members flagged by Panaroo produce `unresolved_gene` cells.
+
+A numerical zero indicates no Panaroo-assigned CDS was detected for that
+orthogroup in a processed sample, and the status is `not_detected`.
+`sample_failed`, `no_cds`, and `no_panaroo_assignments` cells are NA.
+These distinctions preserve uncertainty from assembly, annotation and
+read mapping. The method targets protein-coding pangenome orthogroups
+among bacterial isolates; evaluation on real reference data is required.
+
+See [Panaroo documentation](https://github.com/gtonkinhill/panaroo) and
+`binaries/linux/README.md` for tool and runtime setup.
+
 ### Genome-wide copy number report
 
 The workflow quality-controls paired reads, aligns them with BWA to a

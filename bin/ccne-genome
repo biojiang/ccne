@@ -13,8 +13,9 @@ use lib "$FindBin::RealBin/../lib";
 use CCNE::GenomeDepth qw(estimate_copy_numbers);
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
 use CCNE::BatchSummary qw(write_batch_summary);
+use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
 
-my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db);
+my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db, $orthogroup_matrix);
 my $cpus = 1;
 my $min_mapq = 20;
 my $min_confident_fraction = 0.8;
@@ -23,7 +24,7 @@ my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out NEW_DIR] [--cpus 4]
                    [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
                    [--min-mapq 20] [--min-confident-fraction 0.8]
-                   [--predict-origin] [--origin-db PATH]
+                   [--predict-origin] [--origin-db PATH] [--orthogroup-matrix]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
 Uses the bundled SPAdes and annotation tools if available, then searches PATH.
@@ -39,12 +40,15 @@ Use --plot-mapping to write one full-contig SVG per contig and one per gene
 with its interval highlighted (default off).
 Use --predict-origin for optional MOB-recon contig and gene origin predictions.
 Batch-level TSV reports are written to _summary/ after all samples finish.
+Use --orthogroup-matrix to infer CDS orthogroups between isolates of the
+same bacterial species with Panaroo and create a copy-number matrix.
 Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
     'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
     'min-mapq=i' => \$min_mapq, 'min-confident-fraction=f' => \$min_confident_fraction,
     'predict-origin' => \$predict_origin, 'origin-db=s' => \$origin_db,
+    'orthogroup-matrix' => \$orthogroup_matrix,
     'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'help' => \$help) or die $usage;
 if ($help) { print $usage; exit 0 }
 die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
@@ -58,6 +62,8 @@ die "--bakta-db requires --annotator bakta\n"
 die "--plot-mapping requires copy number analysis; remove --annotation-only\n"
     if $plot_mapping && $annotation_only;
 die "--origin-db requires --predict-origin\n" if defined $origin_db && !$predict_origin;
+die "--orthogroup-matrix requires copy number analysis; remove --annotation-only\n"
+    if $orthogroup_matrix && $annotation_only;
 
 open my $manifest, '<', $input or die "$input: $!\n";
 my $base = dirname(abs_path($input));
@@ -81,6 +87,7 @@ while (<$manifest>) {
 close $manifest;
 die join("\n", @errors), "\n" if @errors;
 die "Empty manifest\n" unless @jobs;
+die "--orthogroup-matrix requires at least two input samples\n" if $orthogroup_matrix && @jobs < 2;
 if ($check) { print scalar(@jobs), " valid sample(s)\n"; exit 0 }
 
 sub executable {
@@ -92,6 +99,7 @@ sub executable {
     }
     die "Missing executable: $name\n";
 }
+my $panaroo = executable('panaroo') if $orthogroup_matrix;
 my $annotation_tool = executable($annotator);
 if ($annotator eq 'bakta') {
     $bakta_db //= $ENV{BAKTA_DB} // File::Spec->catdir(
@@ -204,4 +212,9 @@ for my $job (@jobs) {
 my $summary = write_batch_summary(output_dir => $out, samples => \@sample_runs,
     annotator => $annotator, copy_numbers => !$annotation_only, predict_origin => $predict_origin);
 print "Batch summary: $summary\n";
+if ($orthogroup_matrix) {
+    my $matrix = build_orthogroup_matrix(input_dir => $out,
+        output_dir => "$summary/orthogroup_matrix", panaroo => $panaroo, threads => $cpus);
+    print "Orthogroup matrix: $matrix\n";
+}
 exit($failed ? 1 : 0);

@@ -82,3 +82,27 @@ PATH="$PWD/binaries/linux/mob-suite/bin:$PATH" binaries/linux/mob-suite/bin/mob_
 Routine CCNE analyses use the bundled runtime directly and do not require
 Conda activation. The official MOB-suite database archive is hosted at
 https://zenodo.org/records/10304948.
+
+## Optional Panaroo runtime
+
+Panaroo 1.8.1 clusters CDS annotations across isolates of the same species
+for `ccne-genome --orthogroup-matrix` and `ccne-matrix`. The Linux x86_64
+runtime is installed in `binaries/linux/panaroo/`.
+
+To install the relocatable package:
+
+```sh
+mkdir binaries/linux/panaroo
+tar -xzf binaries/linux/panaroo-runtime-1.8.1-linux-x86_64.tar.gz -C binaries/linux/panaroo
+binaries/linux/panaroo/bin/python binaries/linux/panaroo/bin/conda-unpack
+```
+
+Or rebuild from the explicit package list:
+
+```sh
+micromamba create -p "$PWD/binaries/linux/panaroo" --file binaries/linux/panaroo-runtime-linux-64.txt
+```
+
+CCNE sets the executable search path for Panaroo and its bundled dependencies
+during the run. It requires no separate reference database or activated Conda
+environment.

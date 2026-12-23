@@ -57,3 +57,8 @@ inc/
 /binaries/linux/mob-suite-runtime-*.tar.gz
 /binaries/linux/mob-suite-runtime-*.tar.gz.sha256
 /db/mob-suite
+
+# Installed Panaroo runtime and separate release package
+/binaries/linux/panaroo/
+/binaries/linux/panaroo-runtime-*.tar.gz
+/binaries/linux/panaroo-runtime-*.tar.gz.sha256

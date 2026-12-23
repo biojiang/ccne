@@ -79,7 +79,7 @@ sub read_genes {
         chomp $line;
         my @fields = split /\t/, $line, -1;
         die "Invalid GFF record in $gff\n" unless @fields == 9;
-        my ($contig, undef, $type, $start, $end, undef, $strand, undef, $attributes) = @fields;
+        my ($contig, undef, $type, $start, $end, undef, $strand, $phase, $attributes) = @fields;
         next unless $type =~ /^(?:CDS|tRNA|rRNA|tmRNA|ncRNA|pseudogene)$/;
         my %attrs = map { split /=/, $_, 2 } grep { /=/ } split /;/, $attributes;
         my $id = $attrs{ID} // $attrs{locus_tag};
@@ -93,7 +93,7 @@ sub read_genes {
                 && $start >= 1 && $end >= $start && $end <= $ref->{length};
         push @genes, {
             id => $id, contig => $contig, type => $type, start => $start, end => $end,
-            strand => $strand, length => $end - $start + 1,
+            strand => $strand, phase => $phase, length => $end - $start + 1,
             ref_start => $ref->{start} + $start - 1, ref_end => $ref->{start} + $end,
             hist => {},
         };
