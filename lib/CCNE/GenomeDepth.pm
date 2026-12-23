@@ -3,9 +3,11 @@ use strict;
 use warnings;
 use Exporter qw(import);
 use Cwd qw(abs_path);
+use File::Path qw(make_path);
 use File::Basename qw(dirname);
 use CCNE::MappingPlots qw(write_mapping_plots);
 use CCNE::MappingQC qw(find_repeat_groups collect_mapping_quality add_group_depth group_histogram);
+use CCNE::Resume qw(signature run_stage);
 our @EXPORT_OK = qw(estimate_copy_numbers read_genes gene_copy_number_columns repeat_group_columns);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
@@ -248,66 +250,161 @@ sub report_repeat_groups {
     close $out or die "Write repeat group report: $!\n";
 }
 
+sub load_reference_state {
+    my ($dir) = @_;
+    open my $stats, '<', "$dir/reference_stats.tsv" or die "Reference statistics: $!\n";
+    chomp(my $line = <$stats> // '');
+    close $stats;
+    my ($effective, $reference_length) = split /\t/, $line;
+    die "Invalid reference statistics\n" unless defined($reference_length)
+        && $effective =~ /^\d+$/ && $effective > 0 && $reference_length =~ /^\d+$/;
+    open my $coords, '<', "$dir/reference_contigs.tsv" or die "Reference coordinates: $!\n";
+    <$coords>;
+    my (%contigs, @order);
+    while (my $row = <$coords>) {
+        chomp $row;
+        my ($id, $start, $end, $length) = split /\t/, $row;
+        die "Invalid saved contig coordinates\n" unless defined($length) && $start =~ /^\d+$/
+            && $end =~ /^\d+$/ && $length =~ /^\d+$/ && $length == $end - $start
+            && $length > 0 && !exists $contigs{$id};
+        $contigs{$id} = {start => $start, end => $end, length => $length, hist => {}};
+        push @order, $id;
+    }
+    close $coords;
+    die "Invalid saved reference length\n" unless @order && $contigs{$order[-1]}{end} == $reference_length;
+    return (\%contigs, \@order, $effective, $reference_length);
+}
+
 sub estimate_copy_numbers {
     my (%args) = @_;
     my $tools = $args{tools};
     my $run = $args{run};
-    my $dir = "$args{sample_dir}/coverage";
-    mkdir $dir or die "Create coverage directory: $!\n";
-    $dir = abs_path($dir);
-    my ($contigs, $order, $effective, $reference_length) =
-        build_reference($args{assembly}, $dir);
-    my $genes = read_genes($args{gff}, $contigs);
-    my $groups = find_repeat_groups("$dir/reference.fasta", $genes);
+    my $root = abs_path($args{sample_dir});
+    my $dir = "$root/coverage";
+    make_path($dir);
     my $threads = $args{threads};
+    my %tokens;
+    my %common = (root => $root, sample => $args{sample});
 
-    # Reuse ccne-acc's bundled read QC programs. Run the pipeline in the
-    # sample directory because the tools create a fixed stats.log.
-    $run->('bash', '-o', 'pipefail', '-c',
-        'cd "$1" && "$2" -1 "$3" -2 "$4" -L dedup.log </dev/null | "$5" -p "$6" -L adapter.log | "$7" -L screen.log | "$8" -L polyat.log -f "$9"',
-        'ccne-qc', $dir, $tools->{hts_SuperDeduper}, $args{r1}, $args{r2},
-        $tools->{hts_AdapterTrimmer}, $threads, $tools->{hts_SeqScreener},
-        $tools->{hts_PolyATTrim}, "$dir/clean");
-    my @reads = map { "$dir/clean_R$_.fastq.gz" } (1, 2);
-    die "Read QC did not produce paired FASTQ\n" if grep { !-s $_ } @reads;
+    my @reference_files = qw(coverage/reference.fasta coverage/gc_exclude.bed
+        coverage/reference_contigs.tsv coverage/reference_stats.tsv);
+    $tokens{coverage_reference} = run_stage(%common, name => 'coverage_reference',
+        input_id => signature($args{config_id}, 'reference', $args{assembly_token}),
+        outputs => \@reference_files, checks => \@reference_files,
+        action => sub {
+            my ($attempt) = @_;
+            make_path("$attempt/coverage");
+            my (undef, undef, $effective, $length) = build_reference($args{assembly}, "$attempt/coverage");
+            open my $fh, '>', "$attempt/coverage/reference_stats.tsv" or die "Reference statistics: $!\n";
+            print {$fh} "$effective\t$length\n";
+            close $fh or die "Write reference statistics: $!\n";
+        });
+    my ($contigs, $order, $effective, $reference_length) = load_reference_state($dir);
 
-    $run->($tools->{bwa}, 'index', "$dir/reference.fasta");
-    $run->('bash', '-o', 'pipefail', '-c',
-        '"$1" mem -t "$2" "$3" "$4" "$5" | "$6" view -u -F 2308 - | "$6" sort -o "$7" -',
-        'ccne-map', $tools->{bwa}, $threads, "$dir/reference.fasta", @reads,
-        $tools->{samtools}, "$dir/raw.bam");
-    $run->($tools->{samtools}, 'index', "$dir/raw.bam");
-    collect_mapping_quality($tools, $dir, $genes, $args{min_mapq});
-    $run->($tools->{faToTwoBit}, "$dir/reference.fasta", "$dir/reference.2bit");
+    my @read_files = qw(coverage/clean_R1.fastq.gz coverage/clean_R2.fastq.gz);
+    $tokens{read_qc} = run_stage(%common, name => 'read_qc',
+        input_id => signature($args{config_id}, 'read_qc', $args{reads_id}),
+        outputs => \@read_files, checks => \@read_files,
+        optional_outputs => [qw(coverage/dedup.log coverage/adapter.log coverage/screen.log
+            coverage/polyat.log coverage/clean_SE.fastq.gz)],
+        action => sub {
+            my ($attempt) = @_;
+            make_path("$attempt/coverage");
+            my $qc = abs_path("$attempt/coverage");
+            $run->('bash', '-o', 'pipefail', '-c',
+                'cd "$1" && "$2" -1 "$3" -2 "$4" -L dedup.log </dev/null | "$5" -p "$6" -L adapter.log | "$7" -L screen.log | "$8" -L polyat.log -f "$9"',
+                'ccne-qc', $qc, $tools->{hts_SuperDeduper}, $args{r1}, $args{r2},
+                $tools->{hts_AdapterTrimmer}, $threads, $tools->{hts_SeqScreener},
+                $tools->{hts_PolyATTrim}, "$qc/clean");
+            die "Read QC did not produce paired FASTQ\n"
+                if grep { !-s "$attempt/$_" } @read_files;
+        });
 
-    # Use the original ccne-acc GC correction method, with padded junctions
-    # excluded from its frequency model. Original contig bases are retained
-    # for the whole-genome median, including those with zero coverage.
-    local $ENV{PATH} = dirname($tools->{computeGCBias}) . ':' . $ENV{PATH};
-    local $ENV{PYTHONNOUSERSITE} = 1;
-    local $ENV{PYTHONHOME};
-    local $ENV{PYTHONPATH};
-    delete @ENV{qw(PYTHONHOME PYTHONPATH)};
-    $run->($tools->{computeGCBias}, '-b', "$dir/raw.bam",
-        '--effectiveGenomeSize', $effective, '-g', "$dir/reference.2bit",
-        '--GCbiasFrequenciesFile', "$dir/gc_frequencies.tsv",
-        '-bl', "$dir/gc_exclude.bed", '-p', $threads);
-    $run->($tools->{correctGCBias}, '-b', "$dir/raw.bam",
-        '--effectiveGenomeSize', $effective, '-g', "$dir/reference.2bit",
-        '--GCbiasFrequenciesFile', "$dir/gc_frequencies.tsv", '-p', $threads,
-        '-o', "$dir/corrected.bam");
-    depth_histograms($tools, $dir, $contigs, $order, $genes, $reference_length);
-    my ($reference_depth, $contig_depths) =
-        report_copy_numbers($args{sample}, "$args{sample_dir}/gene_copy_number.tsv",
-            $contigs, $genes, $args{min_mapq}, $args{min_confident_fraction});
-    report_repeat_groups($args{sample}, "$args{sample_dir}/repeat_gene_groups.tsv",
-        $groups, $reference_depth);
+    my @mapping_files = qw(coverage/raw.bam coverage/raw.bam.bai);
+    my @indexes = map { "coverage/reference.fasta.$_" } qw(amb ann bwt pac sa);
+    $tokens{mapping} = run_stage(%common, name => 'mapping',
+        input_id => signature($args{config_id}, 'mapping', @tokens{qw(coverage_reference read_qc)}),
+        outputs => [@mapping_files, @indexes], checks => [@mapping_files, @indexes],
+        action => sub {
+            my ($attempt) = @_;
+            make_path("$attempt/coverage");
+            my $mapping = abs_path("$attempt/coverage");
+            $run->($tools->{bwa}, 'index', '-p', "$mapping/reference.fasta", "$dir/reference.fasta");
+            $run->('bash', '-o', 'pipefail', '-c',
+                '"$1" mem -t "$2" "$3" "$4" "$5" | "$6" view -u -F 2308 - | "$6" sort -o "$7" -',
+                'ccne-map', $tools->{bwa}, $threads, "$mapping/reference.fasta",
+                "$root/$read_files[0]", "$root/$read_files[1]", $tools->{samtools}, "$mapping/raw.bam");
+            $run->($tools->{samtools}, 'index', "$mapping/raw.bam");
+        });
+
+    my @gc_files = qw(coverage/reference.2bit coverage/gc_frequencies.tsv coverage/corrected.bam);
+    $tokens{gc_correction} = run_stage(%common, name => 'gc_correction',
+        input_id => signature($args{config_id}, 'gc_correction', @tokens{qw(coverage_reference mapping)}),
+        outputs => \@gc_files, checks => \@gc_files,
+        optional_outputs => ['coverage/corrected.bam.bai'],
+        action => sub {
+            my ($attempt) = @_;
+            make_path("$attempt/coverage");
+            my $gc = abs_path("$attempt/coverage");
+            local $ENV{PATH} = dirname($tools->{computeGCBias}) . ':' . $ENV{PATH};
+            local $ENV{PYTHONNOUSERSITE} = 1;
+            local $ENV{PYTHONHOME};
+            local $ENV{PYTHONPATH};
+            delete @ENV{qw(PYTHONHOME PYTHONPATH)};
+            $run->($tools->{faToTwoBit}, "$dir/reference.fasta", "$gc/reference.2bit");
+            $run->($tools->{computeGCBias}, '-b', "$dir/raw.bam",
+                '--effectiveGenomeSize', $effective, '-g', "$gc/reference.2bit",
+                '--GCbiasFrequenciesFile', "$gc/gc_frequencies.tsv",
+                '-bl', "$dir/gc_exclude.bed", '-p', $threads);
+            $run->($tools->{correctGCBias}, '-b', "$dir/raw.bam",
+                '--effectiveGenomeSize', $effective, '-g', "$gc/reference.2bit",
+                '--GCbiasFrequenciesFile', "$gc/gc_frequencies.tsv", '-p', $threads,
+                '-o', "$gc/corrected.bam");
+        });
+
+    my @report_files = qw(gene_copy_number.tsv repeat_gene_groups.tsv coverage/corrected_depth.bedgraph);
+    my @checks = @report_files;
     if ($args{plot_mapping}) {
-        write_mapping_plots(sample => $args{sample}, sample_dir => $args{sample_dir},
-            coverage_dir => $dir, bedtools => $tools->{bedtools}, contigs => $contigs,
-            order => $order, genes => $genes, reference_length => $reference_length,
-            reference_depth => $reference_depth, contig_depths => $contig_depths);
+        push @report_files, 'mapping_plots', 'coverage/raw_depth.bedgraph';
+        push @checks, 'mapping_plots/index.tsv', 'coverage/raw_depth.bedgraph';
     }
+    $tokens{copy_number_report} = run_stage(%common, name => 'copy_number_report',
+        input_id => signature($args{config_id}, 'copy_number_report', $args{annotation_token},
+            @tokens{qw(coverage_reference mapping gc_correction)}),
+        outputs => \@report_files, checks => \@checks,
+        optional_outputs => ['coverage/gene_intervals.bed'],
+        action => sub {
+            my ($attempt) = @_;
+            make_path("$attempt/coverage");
+            my $report_dir = abs_path("$attempt/coverage");
+            for my $file (qw(raw.bam corrected.bam)) {
+                symlink "$dir/$file", "$report_dir/$file" or die "Link $file: $!\n";
+            }
+            my $genes = read_genes($args{gff}, $contigs);
+            my $groups = find_repeat_groups("$dir/reference.fasta", $genes);
+            collect_mapping_quality($tools, $report_dir, $genes, $args{min_mapq});
+            depth_histograms($tools, $report_dir, $contigs, $order, $genes, $reference_length);
+            my ($reference_depth, $contig_depths) =
+                report_copy_numbers($args{sample}, "$attempt/gene_copy_number.tsv",
+                    $contigs, $genes, $args{min_mapq}, $args{min_confident_fraction});
+            report_repeat_groups($args{sample}, "$attempt/repeat_gene_groups.tsv", $groups, $reference_depth);
+            if ($args{plot_mapping}) {
+                write_mapping_plots(sample => $args{sample}, sample_dir => $attempt,
+                    coverage_dir => $report_dir, bedtools => $tools->{bedtools}, contigs => $contigs,
+                    order => $order, genes => $genes, reference_length => $reference_length,
+                    reference_depth => $reference_depth, contig_depths => $contig_depths);
+                open my $index, '<', "$attempt/mapping_plots/index.tsv" or die "Mapping plot index: $!\n";
+                <$index>;
+                while (my $row = <$index>) {
+                    chomp $row;
+                    my @fields = split /\t/, $row;
+                    push @checks, "mapping_plots/$fields[-1]";
+                }
+                close $index;
+            }
+            unlink "$report_dir/raw.bam", "$report_dir/corrected.bam";
+        });
+    return \%tokens;
 }
 
 1;

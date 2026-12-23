@@ -557,10 +557,57 @@ directory. The standard output files are copies of its GFF3, FFN (including
 noncoding features), and FAA (CDS/sORF proteins). Contig identifiers are
 preserved for downstream analyses. The SPAdes output directory and assembly
 log are retained for samples assembled by CCNE. Supply a new output
-directory on every run.
+directory for a new run, or use `--resume` to continue a checkpointed run.
 
 A tool failure leaves the partial files in a hidden directory for inspection,
 continues with the remaining samples, and produces a nonzero batch exit status.
+
+### Restarting and reusing intermediate results
+
+Repeat the original command with `--resume` after an interruption or a sample
+failure. For example:
+
+```sh
+bin/ccne-genome --in samples.tsv --out results --cpus 4 --predict-origin --plot-mapping
+bin/ccne-genome --in samples.tsv --out results --cpus 8 --predict-origin --plot-mapping --resume
+```
+
+A resumable batch records its analysis configuration in
+`results/_ccne/run.json`. Resume uses the same ordered sample identifiers,
+analysis options, bundled tools and database version/status markers. CPU
+thread count may change. Correcting a sample's reads or supplied assembly
+is supported: input file SHA-256 signatures are calculated on each
+invocation, and changed inputs invalidate dependent stages.
+
+Checkpoints are created after the following stages complete:
+
+1. Assembly and gene prediction/annotation.
+2. Optional sequence-origin prediction.
+3. Combined reference preparation and read QC.
+4. BWA mapping and BAM indexing.
+5. GC-bias correction.
+6. Copy-number report and optional mapping plots.
+7. Batch summary and optional orthogroup matrix.
+
+Assembly and annotation each have individual checkpoints, as do reference
+preparation and read QC. A completed sample is skipped when its inputs and
+all checkpointed outputs pass verification. Within an incomplete sample,
+the program validates required output files by SHA-256 and reuses valid
+stages. A missing or changed output causes its stage to run again; dependent
+stages reuse valid results when their dependency signatures match.
+
+Working samples use a hidden `.<sample_id>-ccne-work/` directory within the
+batch, with completion markers and attempt directories in
+`.ccne-checkpoints/`. Each attempt has its own output directory. A stage
+completion marker is written only after its outputs are successfully
+published. Completed samples are published under the usual sample ID.
+Replaced stage files, previous batch summaries and earlier matrices are
+preserved in retired directories. A batch-level lock prevents two CCNE
+processes from updating the same batch simultaneously.
+
+Batches created before this checkpoint format have no trusted run/stage
+metadata. Existing assemblies from such batches can be supplied in the
+optional fourth column of a new input manifest.
 
 ### Batch result summary
 
