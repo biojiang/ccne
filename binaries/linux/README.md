@@ -54,10 +54,19 @@ CCNE is run with `--predict-origin`. Install or extract the Linux x86_64
 runtime into `binaries/linux/mob-suite/`. A compatible initialized MOB-suite
 database is managed separately in `db/mob-suite/`.
 
-To build the runtime from packages:
+For the prebuilt relocatable runtime
+`mob-suite-runtime-3.1.9-linux-x86_64.tar.gz`:
 
 ```sh
-micromamba create -p "$PWD/binaries/linux/mob-suite" -c conda-forge -c bioconda --strict-channel-priority mob_suite=3.1.9 python=3.11
+mkdir binaries/linux/mob-suite
+tar -xzf binaries/linux/mob-suite-runtime-3.1.9-linux-x86_64.tar.gz -C binaries/linux/mob-suite
+binaries/linux/mob-suite/bin/python binaries/linux/mob-suite/bin/conda-unpack
+```
+
+To recreate the runtime from the pinned package specification:
+
+```sh
+micromamba create -p "$PWD/binaries/linux/mob-suite" --file binaries/linux/mob-suite-runtime-linux-64.txt
 ```
 
 MOB-suite's package installation may initialize the default database
