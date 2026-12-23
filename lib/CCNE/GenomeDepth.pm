@@ -4,6 +4,7 @@ use warnings;
 use Exporter qw(import);
 use Cwd qw(abs_path);
 use File::Basename qw(dirname);
+use CCNE::MappingPlots qw(write_mapping_plots);
 our @EXPORT_OK = qw(estimate_copy_numbers);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
@@ -170,6 +171,7 @@ sub report_copy_numbers {
         keys %$contigs;
     for my $gene (@$genes) {
         my $depth = median_depth($gene->{hist}, $gene->{length});
+        $gene->{median_depth} = $depth;
         my $contig_depth = $contig_depths{$gene->{contig}};
         my $coverage = 1 - ($gene->{hist}{0} // 0) / $gene->{length};
         my $status = !$reference_depth ? 'zero_reference_depth'
@@ -182,6 +184,7 @@ sub report_copy_numbers {
             $contig_copy, $local_ratio, sprintf('%.4f', $coverage), $status), "\n";
     }
     close $out or die "Write copy numbers: $!\n";
+    return ($reference_depth, \%contig_depths);
 }
 
 sub estimate_copy_numbers {
@@ -231,7 +234,14 @@ sub estimate_copy_numbers {
         '--GCbiasFrequenciesFile', "$dir/gc_frequencies.tsv", '-p', $threads,
         '-o', "$dir/corrected.bam");
     depth_histograms($tools, $dir, $contigs, $order, $genes, $reference_length);
-    report_copy_numbers($args{sample}, "$args{sample_dir}/gene_copy_number.tsv", $contigs, $genes);
+    my ($reference_depth, $contig_depths) =
+        report_copy_numbers($args{sample}, "$args{sample_dir}/gene_copy_number.tsv", $contigs, $genes);
+    if ($args{plot_mapping}) {
+        write_mapping_plots(sample => $args{sample}, sample_dir => $args{sample_dir},
+            coverage_dir => $dir, bedtools => $tools->{bedtools}, contigs => $contigs,
+            order => $order, genes => $genes, reference_length => $reference_length,
+            reference_depth => $reference_depth, contig_depths => $contig_depths);
+    }
 }
 
 1;

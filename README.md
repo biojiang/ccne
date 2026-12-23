@@ -547,6 +547,7 @@ bin/ccne-genome --in samples.tsv --check-input
 bin/ccne-genome --in samples.tsv --out results --cpus 4
 bin/ccne-genome --in samples.tsv --out fast-results --cpus 4 --annotator prodigal
 bin/ccne-genome --in samples.tsv --out annotation-results --cpus 4 --annotation-only
+bin/ccne-genome --in samples.tsv --out plotted-results --cpus 4 --plot-mapping
 ```
 
 Each completed sample directory contains assembly.fasta, genes.gff,
@@ -589,3 +590,38 @@ sequences may receive ambiguous read assignments, so these interval-depth
 estimates have not yet been validated for individual repeated loci.
 The `coverage/` directory retains QC logs, the GC frequency file,
 corrected BAM, depth bedgraph, and the original-to-combined coordinate table.
+
+### Optional read-mapping depth plots
+
+The `--plot-mapping` switch is off by default. When enabled, CCNE writes an
+individual SVG file for every reported gene feature and for every assembly
+contig. No extra plotting software is needed.
+
+```text
+results/<sample_id>/
+  gene_copy_number.tsv
+  mapping_plots/
+    index.tsv
+    genes/<number>_<gene_id>.svg
+    contigs/<number>_<contig_id>.svg
+  coverage/raw_depth.bedgraph
+  coverage/corrected_depth.bedgraph
+```
+
+Each graphic displays the primary-read mapping depth before GC correction
+and the corrected mapping depth on the same vertical scale, with positions
+in the original contig's coordinates. Dashed lines on the corrected panel
+indicate the whole-assembly and contig medians. Gene graphics also show
+the gene's median depth and copy number estimate. The plot index maps the
+original IDs and coordinates to individual files.
+
+Short intervals are displayed at single-base resolution. Long intervals
+are binned to at most 900 display bins: the line is the length-weighted
+mean depth and the shaded envelope represents each bin's minimum and
+maximum. Both exact depth bedGraph files are available for further inspection
+using the combined-reference coordinate table. Coverage plots provide
+supporting evidence for depth estimates; ambiguous read placement can
+still affect estimates at repeated sequences.
+
+When the switch is off, CCNE skips the raw depth export and all SVG
+generation. The gene copy-number calculation uses the same method.
