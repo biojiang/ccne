@@ -40,8 +40,8 @@ write_mapping_plots(
     genes => [
         {id => 'gene&1', contig => 'contig1', start => 1, end => 1,
             ref_start => 0, ref_end => 1, strand => '+', median_depth => 10},
-        {id => 'gene/2', contig => 'contig2', start => 1, end => 4,
-            ref_start => 310, ref_end => 314, strand => '-', median_depth => 10},
+        {id => 'gene/2', contig => 'contig2', start => 3, end => 6,
+            ref_start => 312, ref_end => 316, strand => '-', median_depth => 10},
     ],
     reference_depth => 10, contig_depths => {contig1 => 10, contig2 => 20},
 );
@@ -64,5 +64,20 @@ open my $index, '<', "$plots/index.tsv" or die $!;
 my @rows = <$index>;
 close $index;
 is(scalar @rows, 5, 'index has one row for each individual plot');
-like(join('', @rows), qr/gene\/2\tcontig2\t1\t4/, 'original gene ID and coordinates retained');
+like(join('', @rows), qr/gene\/2\tcontig2\t3\t6/, 'original gene ID and coordinates retained');
+# The gene graphic should contain exactly the same two full-contig depth
+# tracks as its corresponding contig graphic, plus two exact red boxes.
+my ($gene2, $contig2);
+for my $entry ([$genes[1], \$gene2], [$contigs[1], \$contig2]) {
+    open my $fh, '<', $entry->[0] or die $!;
+    local $/;
+    ${$entry->[1]} = <$fh>;
+}
+my @gene_tracks = $gene2 =~ /<polyline points="([^"]+)"/g;
+my @contig_tracks = $contig2 =~ /<polyline points="([^"]+)"/g;
+is_deeply(\@gene_tracks, \@contig_tracks, 'gene plot retains both full-contig mapping profiles');
+my @boxes = $gene2 =~ /<rect class="gene-highlight" x="308\.000000" y="(?:92|298)" width="406\.000000" height="158" data-gene-start="3" data-gene-end="6"\/>/g;
+is(scalar @boxes, 2, 'red box positions match the exact inclusive gene coordinates in both panels');
+like($gene2, qr/class="axis" text-anchor="middle">10<\/text>/, 'gene plot x-axis extends to the last contig base');
+unlike($contig2, qr/data-gene-start=/, 'plain contig plot has no gene highlight');
 done_testing();

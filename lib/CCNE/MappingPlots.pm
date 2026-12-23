@@ -144,11 +144,11 @@ sub draw_panel {
 }
 
 sub write_svg {
-    my ($path, $raw, $corrected, $title, $subtitle, $first, $last, $reference, $contig, $gene_median) = @_;
+    my ($path, $raw, $corrected, $title, $subtitle, $first, $last, $reference, $contig, $gene) = @_;
     my ($raw_bins, $raw_width) = @$raw;
     my ($corrected_bins, $corrected_width) = @$corrected;
     my $length = $last - $first + 1;
-    my $highest = max(1, $reference, $contig, defined($gene_median) ? $gene_median : 0,
+    my $highest = max(1, $reference, $contig,
         map { $_->{max} } (@$raw_bins, @$corrected_bins));
     my $scale = max(4, ceil($highest * 1.10 / 4) * 4);
     my $bin_width = max($raw_width, $corrected_width);
@@ -167,6 +167,7 @@ text { font-family: Arial, sans-serif; fill: #263746; }
 .axis { font-size: 12px; }
 .grid { stroke: #e1e6eb; stroke-width: 1; }
 .frame { stroke: #9caab5; stroke-width: 1; }
+.gene-highlight { fill: #dc2626; fill-opacity: 0.06; stroke: #dc2626; stroke-width: 2; }
 </style>
 <rect width="1160" height="560" fill="#fff"/>
 <text x="105" y="32" class="title">$title</text>
@@ -176,6 +177,18 @@ SVG
     draw_panel($fh, $raw_bins, $length, 92, $scale, '#467aab', 'Raw mapping depth', []);
     draw_panel($fh, $corrected_bins, $length, 298, $scale, '#22867a', 'GC-corrected mapping depth',
         [[$reference, '#152e52', '6 4'], [$contig, '#b76d24', '2 4']]);
+    if ($gene) {
+        # GFF uses inclusive 1-based coordinates. Map both ends to the
+        # corresponding half-open base interval on the full-contig display.
+        die "Gene highlight outside plot interval\n"
+            unless $gene->{start} >= $first && $gene->{end} <= $last
+                && $gene->{end} >= $gene->{start};
+        my $left = sprintf('%.6f', 105 + ($gene->{start} - $first) / $length * 1015);
+        my $width = sprintf('%.6f', ($gene->{end} - $gene->{start} + 1) / $length * 1015);
+        for my $top (92, 298) {
+            print {$fh} qq{<rect class="gene-highlight" x="$left" y="$top" width="$width" height="158" data-gene-start="$gene->{start}" data-gene-end="$gene->{end}"/>\n};
+        }
+    }
     for my $tick (0 .. min(5, $length - 1)) {
         my $ticks = min(5, $length - 1);
         my $fraction = $ticks ? $tick / $ticks : 0;
@@ -187,6 +200,9 @@ SVG
     print {$fh} qq{<text x="612" y="497" class="axis" text-anchor="middle">Position on original contig (bp)</text>\n};
     print {$fh} qq{<line x1="105" y1="521" x2="130" y2="521" stroke="#152e52" stroke-width="1.5" stroke-dasharray="6 4"/><text x="137" y="525" class="axis">Genome median: $reference</text>\n};
     print {$fh} qq{<line x1="385" y1="521" x2="410" y2="521" stroke="#b76d24" stroke-width="1.5" stroke-dasharray="2 4"/><text x="417" y="525" class="axis">Contig median: $contig</text>\n};
+    if ($gene) {
+        print {$fh} qq{<rect x="690" y="514" width="19" height="13" class="gene-highlight"/><text x="716" y="525" class="axis">Gene interval: $gene->{start}-$gene->{end} bp</text>\n};
+    }
     print {$fh} qq{<text x="105" y="546" class="axis">Display bin: $bin_width bp; shading shows within-bin min/max depth.</text>\n};
     print {$fh} "</svg>\n";
     close $fh or die "Write plot $path: $!\n";
@@ -227,21 +243,22 @@ sub write_mapping_plots {
         my $corrected_runs = contig_runs($corrected, $begin, $end);
         my $contig_depth = $args{contig_depths}{$contig_id};
         my $ref_depth = $args{reference_depth};
+        # Reuse the full-contig depth profiles for both the context plot and
+        # every gene plot. Only the highlighted GFF interval is different.
+        my @raw_profile = bin_depths($raw_runs, $begin, $end);
+        my @corrected_profile = bin_depths($corrected_runs, $begin, $end);
         my $filename = 'contigs/' . plot_filename(++$contig_index, $contig_id);
-        write_svg("$dir/$filename", [bin_depths($raw_runs, $begin, $end)],
-            [bin_depths($corrected_runs, $begin, $end)],
+        write_svg("$dir/$filename", \@raw_profile, \@corrected_profile,
             "$args{sample} / contig $contig_id", "Length $contig->{length} bp",
             1, $contig->{length}, $ref_depth, $contig_depth, undef);
         print {$index} join("\t", 'contig', $contig_id, $contig_id, 1, $contig->{length}, $filename), "\n";
 
         for my $gene (@{$genes_by_contig{$contig_id} // []}) {
-            my ($start, $stop) = @{$gene}{qw(ref_start ref_end)};
             my $filename = 'genes/' . plot_filename(++$gene_index, $gene->{id});
             my $ratio = $ref_depth ? sprintf('%.4f', $gene->{median_depth} / $ref_depth) : 'NA';
             my $subtitle = "$contig_id: $gene->{start}-$gene->{end} ($gene->{strand}); gene median: $gene->{median_depth}; copy number: $ratio";
-            write_svg("$dir/$filename", [bin_depths($raw_runs, $start, $stop)],
-                [bin_depths($corrected_runs, $start, $stop)], "$args{sample} / gene $gene->{id}",
-                $subtitle, $gene->{start}, $gene->{end}, $ref_depth, $contig_depth, $gene->{median_depth});
+            write_svg("$dir/$filename", \@raw_profile, \@corrected_profile, "$args{sample} / gene $gene->{id}",
+                $subtitle, 1, $contig->{length}, $ref_depth, $contig_depth, $gene);
             print {$index} join("\t", 'gene', $gene->{id}, $contig_id,
                 $gene->{start}, $gene->{end}, $filename), "\n";
         }

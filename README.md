@@ -611,9 +611,11 @@ results/<sample_id>/
 Each graphic displays the primary-read mapping depth before GC correction
 and the corrected mapping depth on the same vertical scale, with positions
 in the original contig's coordinates. Dashed lines on the corrected panel
-indicate the whole-assembly and contig medians. Gene graphics also show
-the gene's median depth and copy number estimate. The plot index maps the
-original IDs and coordinates to individual files.
+indicate the whole-assembly and contig medians. Each gene graphic spans the
+entire contig that contains the gene. Red rectangles on both depth panels
+mark the gene's exact interval and the mapping depth within that interval.
+The subtitle shows its median depth and copy number estimate. The plot index
+maps the original IDs and coordinates to individual files.
 
 Short intervals are displayed at single-base resolution. Long intervals
 are binned to at most 900 display bins: the line is the length-weighted

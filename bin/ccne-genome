@@ -27,7 +27,8 @@ Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
 Bakta mode also retains its full annotation output in bakta/.
 By default CCNE estimates copy numbers using GC-corrected read depth.
 Use --annotation-only to stop after assembly and annotation.
-Use --plot-mapping to write a separate SVG depth plot for each gene and contig (default off).
+Use --plot-mapping to write one full-contig SVG per contig and one per gene
+with its interval highlighted (default off).
 Existing output directories are protected.
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
