@@ -624,6 +624,11 @@ Each final CCNE TSV report has a matching standalone HTML file in the same
 directory. Open it in a browser with JavaScript enabled to search all columns,
 sort by a column header and browse pages. The data are embedded and no web
 server is needed. The optional mapping plot index links to its local SVG files.
+The copy-number and status matrix pages also include an interactive status
+heatmap. The default filter shows groups with differing sample statuses.
+Hover or focus a cell for details, or select it to locate the source table
+cell. Gray indicates no detection and hatching indicates an unresolved result.
+The heatmap matches samples by header and groups by ID.
 The original TSV files remain the input for downstream tools. Resume regenerates
 HTML from the verified tables.
 

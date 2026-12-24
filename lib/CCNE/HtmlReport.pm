@@ -17,6 +17,38 @@ sub json_data {
     return $text;
 }
 
+# Match samples by header and groups by ID, including matrices with extra
+# metadata columns or a different row order in the status report.
+sub matrix_status {
+    my ($dir, $file, $columns) = @_;
+    return unless $file =~ /\Aorthogroup_(?:copy_number|status)_matrix\.tsv\z/;
+    my $path = "$dir/orthogroup_status_matrix.tsv";
+    return unless -f $path;
+    open my $fh, '<:raw', $path or die "Read $path: $!\n";
+    my $header = <$fh> // die "Empty matrix $path\n";
+    $header =~ s/\r?\n\z//;
+    my ($key, @samples) = split /\t/, decode('UTF-8', $header), -1;
+    die "Invalid status matrix header in $path\n" unless $key eq 'orthogroup_id' && @samples;
+    my %indices;
+    for my $i (0 .. $#$columns) {
+        die "Duplicate matrix column in $file\n" if exists $indices{$columns->[$i]};
+        $indices{$columns->[$i]} = $i;
+    }
+    my %seen;
+    die "Mismatched matrix headers in $file\n" unless $columns->[0] eq $key
+        && !(grep { !length || $_ eq $key || !exists($indices{$_}) || $seen{$_}++ } @samples);
+    my %states;
+    while (my $line = <$fh>) {
+        $line =~ s/\r?\n\z//;
+        my ($id, @values) = split /\t/, decode('UTF-8', $line), -1;
+        die "Invalid or duplicate status row in $path\n"
+            unless defined($id) && length($id) && !exists($states{$id}) && @values == @samples;
+        $states{$id} = \@values;
+    }
+    close $fh or die "Read $path: $!\n";
+    return {indices => [@indices{@samples}], states => \%states};
+}
+
 sub write_html_reports {
     my ($dir) = @_;
     opendir my $dh, $dir or die "Read report directory $dir: $!\n";
@@ -29,6 +61,8 @@ sub write_html_reports {
         my $header = <$in> // die "Empty report $dir/$file\n";
         $header =~ s/\r?\n\z//;
         my @columns = split /\t/, decode('UTF-8', $header), -1;
+        my $heatmap = matrix_status($dir, $file, \@columns);
+        my %groups;
         my ($out, $tmp) = tempfile('.html-XXXXXX', DIR => $dir, UNLINK => 1);
         my $mode = (stat $in)[2] & 0666;
         chmod $mode, $tmp or die "Set permissions on $tmp: $!\n";
@@ -63,11 +97,43 @@ th:first-child{z-index:3;background:#dcebe5}
 tr:hover td{background:#eaf4f1}
 td.long{white-space:normal;min-width:270px;max-width:440px;overflow-wrap:anywhere}
 td.na{color:#607a72}
+[hidden]{display:none!important}
+#views{gap:10px;margin:16px 0 0}
+#views button[aria-pressed=true]{color:white;background:#12695b;border-color:#12695b}
+#legend{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:12px 0}
+#legend span{display:flex;gap:7px;align-items:center}
+.swatch{display:inline-block;width:21px;height:17px;border:1px solid #b6c8bf;border-radius:3px}
+.estimated{background:#a5dcd0;color:#0c463b}
+.absent{background:#e5eaed;color:#415563}
+.unresolved{background:repeating-linear-gradient(135deg,#faf3dc 0 5px,#e5d29b 5px 8px);color:#614410}
+#detail{min-height:26px;color:#31594c;overflow-wrap:anywhere}
+.heat td{padding:3px;text-align:center}
+.heat td:first-child{text-align:left;padding:7px 12px}
+.heat td button{width:100%;min-width:104px;border:1px solid transparent;border-radius:4px;font-size:13px;padding:5px 8px;font-variant-numeric:tabular-nums}
+.heat td button:hover,.heat td button:focus-visible{outline:2px solid #12695b;outline-offset:-2px}
+td.selected{outline:2px solid #12695b;outline-offset:-3px;background:#ddf2eb}
 @media print{section,nav{display:none}.scroll{max-height:none;overflow:visible}th,td:first-child{position:static}}
 </style>
 <main>
 <nav aria-label="同目录报告"></nav>
 <h1></h1>
+<section id="views" hidden>
+<button id="heat" aria-pressed="true">状态热图</button>
+<button id="table" aria-pressed="false">原始表格</button>
+<label>筛选 <select id="filter">
+<option value="different">状态有差异</option>
+<option value="all">全部同源基因簇</option>
+<option value="unresolved">含无法估计</option>
+<option value="absent">含未检出</option>
+<option value="estimated">全部已估计</option>
+</select></label>
+</section>
+<div id="legend" hidden>
+<span><i class="swatch estimated"></i>已估计</span>
+<span><i class="swatch absent"></i>未检出（0）</span>
+<span><i class="swatch unresolved"></i>无法估计（NA）</span>
+</div>
+<div id="detail" hidden aria-live="polite"></div>
 <section>
 <input type="search" aria-label="搜索全部列" placeholder="搜索全部列">
 <label>每页 <select><option>50</option><option>100</option><option>250</option></select> 行</label>
@@ -80,22 +146,27 @@ td.na{color:#607a72}
 <script type="application/json" id="report">
 HTML
         print {$out} '{"file":', json_data($file), ',"files":', json_data(\@files),
-            ',"columns":', json_data(\@columns), ',"rows":[';
+            ',"columns":', json_data(\@columns), ',"heatmap":', json_data($heatmap), ',"rows":[';
         my $count = 0;
         while (my $line = <$in>) {
             $line =~ s/\r?\n\z//;
             my @row = split /\t/, decode('UTF-8', $line), -1;
             die "Invalid report row in $dir/$file\n" unless @row == @columns;
+            if ($heatmap) {
+                die "Mismatched matrix group in $file\n"
+                    unless exists($heatmap->{states}{$row[0]}) && !$groups{$row[0]}++;
+            }
             print {$out} ($count++ ? ",\n" : ''), json_data(\@row);
         }
         close $in or die "Read $dir/$file: $!\n";
+        die "Incomplete matrix groups in $file\n" if $heatmap && $count != keys %{$heatmap->{states}};
         print {$out} encode('UTF-8', <<'HTML');
 ]}</script>
 <script>
 "use strict";
 const report = JSON.parse(document.getElementById("report").textContent);
 const find = selector => document.querySelector(selector);
-const search = find("input"), size = find("select"), body = find("tbody");
+const search = find("input"), size = find("section:not(#views) select"), body = find("tbody");
 const prev = find("#prev"), next = find("#next");
 const title = "CCNE · " + report.file.replace(/\.tsv$/, "");
 document.title = find("h1").textContent = title;
@@ -106,7 +177,34 @@ for (const file of report.files) {
   if (file === report.file) link.setAttribute("aria-current", "page");
   find("nav").append(link);
 }
+const matrix = report.heatmap;
+const filter = find("#filter"), detail = find("#detail");
+let heat = Boolean(matrix), selected = null;
 let rows = report.rows, page = 0, column = -1, direction = 1;
+const category = status => status === "estimated" ? "estimated" :
+  status === "not_detected" ? "absent" : "unresolved";
+const reasons = {
+  estimated:"已估计", not_detected:"未检出", unresolved_gene:"成员估计不确定",
+  unresolved_repeat_group:"重复组无法分配", sample_failed:"样本运行失败",
+  no_cds:"无 CDS", no_panaroo_assignments:"无归组结果"
+};
+function matchesStatus(row) {
+  if (!matrix || filter.value === "all") return true;
+  const states = matrix.states[row[0]];
+  if (filter.value === "different") return new Set(states).size > 1;
+  if (filter.value === "estimated") return states.every(s => s === "estimated");
+  return states.some(s => category(s) === filter.value);
+}
+function showView(enabled) {
+  heat = enabled;
+  find("#heat").setAttribute("aria-pressed", String(heat));
+  find("#table").setAttribute("aria-pressed", String(!heat));
+  find("#legend").hidden = detail.hidden = !heat;
+  detail.textContent = "将鼠标移到单元格上查看状态，点击可定位原表。";
+  find("table").classList.toggle("heat", heat);
+  headings.forEach((th, i) => { th.hidden = heat && i !== 0 && !matrix.indices.includes(i); });
+  render();
+}
 const collator = new Intl.Collator(undefined, {numeric:true, sensitivity:"base"});
 const headings = report.columns.map((name, index) => {
   const th = document.createElement("th"), button = document.createElement("button");
@@ -122,7 +220,8 @@ const headings = report.columns.map((name, index) => {
 });
 function refresh() {
   const query = search.value.trim().toLowerCase();
-  rows = report.rows.filter(row => !query || row.some(v => v.toLowerCase().includes(query)));
+  rows = report.rows.filter(row => matchesStatus(row)
+    && (!query || row.some(v => v.toLowerCase().includes(query))));
   if (column >= 0) {
     rows.sort((a, b) => {
       const x = a[column], y = b[column];
@@ -139,21 +238,48 @@ function refresh() {
   page = 0;
   render();
 }
+function heatCell(row, index, sampleIndex) {
+  const state = matrix.states[row[0]][sampleIndex];
+  const button = document.createElement("button");
+  button.className = category(state);
+  const label = reasons[state] || state;
+  const value = report.file === "orthogroup_status_matrix.tsv" ? label : row[index];
+  button.textContent = value;
+  button.title = [row[0], report.columns[index], value, label, state].join(" · ");
+  button.setAttribute("aria-label", button.title);
+  button.onmouseenter = button.onfocus = () => { detail.textContent = button.title; };
+  button.onclick = () => {
+    selected = {row, index};
+    showView(false);
+  };
+  return button;
+}
 function render() {
   const limit = Number(size.value), start = limit * page;
   const fragment = document.createDocumentFragment();
+  let target;
+  const visible = heat ? [0, ...matrix.indices].sort((a,b) => a-b) : report.columns.map((_,i) => i);
+  const sampleIndices = heat ? new Map(matrix.indices.map((id, i) => [id, i])) : null;
   for (const row of rows.slice(start, start + limit)) {
     const tr = document.createElement("tr");
-    row.forEach((value, i) => {
+    visible.forEach(i => {
+      const value = row[i];
       const td = document.createElement("td");
       if (value === "NA") td.classList.add("na");
       if (value.length > 48) td.classList.add("long");
-      if (report.columns[i] === "plot_file" && /^[A-Za-z0-9_.-]+\.svg$/.test(value)) {
+      if (heat && i !== 0) {
+        td.append(heatCell(row, i, sampleIndices.get(i)));
+      } else if (report.columns[i] === "plot_file" && /^[A-Za-z0-9_.-]+\.svg$/.test(value)) {
         const link = document.createElement("a");
         link.href = value;
         link.textContent = value;
         td.append(link);
       } else td.textContent = value;
+      if (!heat && selected && row === selected.row && i === selected.index) {
+        td.classList.add("selected");
+        td.tabIndex = -1;
+        target = td;
+      }
       tr.append(td);
     });
     fragment.append(tr);
@@ -164,12 +290,24 @@ function render() {
   const range = rows.length ? (start + 1) + "–" + Math.min(start + limit, rows.length) : "0";
   find("#count").textContent = range + " / " + rows.length + " 行";
   find(".scroll").scrollTop = 0;
+  if (target) {
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"center",inline:"center"});
+    selected = null;
+  }
 }
 search.oninput = refresh;
 size.onchange = () => { page = 0; render(); };
 prev.onclick = () => { page--; render(); };
 next.onclick = () => { page++; render(); };
-render();
+if (matrix) {
+  find("#views").hidden = false;
+  find("#heat").onclick = () => showView(true);
+  find("#table").onclick = () => showView(false);
+  filter.onchange = refresh;
+  showView(true);
+  refresh();
+} else render();
 </script>
 </html>
 HTML

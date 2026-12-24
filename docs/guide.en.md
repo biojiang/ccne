@@ -229,6 +229,10 @@ Each final TSV has a matching HTML page with embedded data. Enable JavaScript in
 4. Use the navigation to switch reports. A plot index links to the corresponding SVG files.
 5. Use the original TSV for R or Python. Pagination affects display only.
 
+### 8.1 Matrix status heatmap
+
+The HTML copy-number and status matrices initially show groups with differing sample statuses. Switch to all groups, or filter for undetected, unresolved or fully estimated groups. Green means estimated, gray means undetected and hatching means unresolved. Hover over or focus a cell to see its status. Select the cell to locate its source in the table. Search and filter settings persist when switching views.
+
 ## 9. Validation record
 
 The current checks covered command loading, manifest validation, regression tests and existing report consistency. The historical biological runs are recorded separately.
