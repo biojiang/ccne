@@ -20,7 +20,7 @@ sub add_gene {
     my ($sample, $group, $repeat, $estimate, $flags) = @_;
     my $id = sprintf('G%09d', ++$counter);
     $features{$id} = {sample => $sample, internal_sample => $sample eq 'A' ? 'S000001' : 'S000002',
-        id => "gene$counter", normalized_id => $id, contig => 'c1', start => 1, end => 100,
+        id => "gene$counter", normalized_id => $id, contig => 'c1', start => 1, end => 100, length => 100,
         strand => '+', repeat_group_id => $repeat, orthogroup => $group, estimate => $estimate,
         estimate_text => defined($estimate) ? $estimate : 'NA',
         status => defined($estimate) ? 'estimated' : 'repeat_group', panaroo_flags => $flags // ''};
@@ -45,6 +45,10 @@ open my $unassigned, '>', "$dir/unassigned_genes.tsv" or die $!;
 print {$unassigned} "sample_id\tgene_id\tfeature_type\tpanaroo_gene_id\tstatus\n";
 close $unassigned;
 
+$features{G000000001}{annotation} = 'Test enzyme, alpha';
+$features{G000000001}{end} = $features{G000000001}{length} = 135;
+$features{G000000002}{end} = $features{G000000002}{length} = 90;
+$features{G000000002}{annotation} = $features{G000000003}{annotation} = 'hypothetical protein';
 CCNE::OrthogroupMatrix::write_matrices($dir, \@samples, \%features, \%repeats);
 
 sub read_matrix {
@@ -64,6 +68,11 @@ sub read_matrix {
 }
 my $matrix = read_matrix('orthogroup_copy_number_matrix.tsv');
 my $status = read_matrix('orthogroup_status_matrix.tsv');
+is($matrix->{group_1}{annotation}, 'Test enzyme, alpha', 'informative original GFF annotation is preferred');
+is_deeply([@{$matrix->{group_1}}{qw(present_samples annotated_cds avg_cds_per_present_sample
+    min_cds_length_bp max_cds_length_bp avg_cds_length_bp)}],
+    [2, 4, '2.00', 90, 135, '106.25'], 'length and counts summarize all assigned CDS');
+is($matrix->{group_2}{annotation}, 'NA', 'missing original annotation is marked NA');
 is($matrix->{group_1}{A}, '3.3000', 'exact repeat total counted once and unique estimate added');
 is($status->{group_1}{A}, 'estimated', 'fully quantified orthogroup');
 is($matrix->{group_1}{B}, 'NA', 'unresolved gene withholds orthogroup sum');

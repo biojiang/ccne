@@ -13,7 +13,7 @@ use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers gene_copy_number_co
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
 use CCNE::Databases qw(database_path check_mob_database download_database);
 use CCNE::BatchSummary qw(write_batch_summary);
-use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
+use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix matrix_metadata_columns);
 use CCNE::Resume qw(signature file_signature read_state write_state open_run run_stage
     completed_sample mark_complete files_token archive_path);
 
@@ -363,15 +363,16 @@ if ($orthogroup_matrix) {
     my @matrix_files = qw(orthogroup_copy_number_matrix.tsv orthogroup_status_matrix.tsv
         orthogroup_members.tsv orthogroup_summary.tsv unassigned_genes.tsv panaroo_samples.tsv
         panaroo/gene_presence_absence_roary.csv panaroo/gene_presence_absence.csv);
+    my $matrix_batch_id = signature($batch_id, [matrix_metadata_columns()]);
     my $matrix_state = eval { read_state("$out/_ccne/orthogroup_matrix.json") };
     my $matrix_token = -d $matrix ? files_token($matrix, \@matrix_files) : undef;
-    unless ($matrix_state && ($matrix_state->{batch_id} // '') eq $batch_id
+    unless ($matrix_state && ($matrix_state->{batch_id} // '') eq $matrix_batch_id
         && defined($matrix_token) && ($matrix_state->{files_id} // '') eq $matrix_token) {
         archive_path($matrix, "$out/_ccne/retired", 'orthogroup-matrix');
         $matrix = build_orthogroup_matrix(input_dir => $out, output_dir => $matrix,
             panaroo => $panaroo, threads => $cpus);
         $matrix_token = files_token($matrix, \@matrix_files);
-        write_state("$out/_ccne/orthogroup_matrix.json", {batch_id => $batch_id, files_id => $matrix_token});
+        write_state("$out/_ccne/orthogroup_matrix.json", {batch_id => $matrix_batch_id, files_id => $matrix_token});
     } else {
         print STDERR "Reuse orthogroup matrix\n";
     }

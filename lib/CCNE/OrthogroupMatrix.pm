@@ -8,7 +8,7 @@ use File::Temp qw(tempdir);
 use Cwd qw(abs_path);
 use CCNE::GenomeDepth qw(read_genes);
 use CCNE::SequenceOrigin qw(assembly_contigs);
-our @EXPORT_OK = qw(build_orthogroup_matrix);
+our @EXPORT_OK = qw(build_orthogroup_matrix matrix_metadata_columns);
 
 sub read_tsv {
     my ($path, $required, $callback) = @_;
@@ -288,6 +288,11 @@ sub cell_value {
     return (sprintf('%.4f', $cell->{estimate}), 'estimated');
 }
 
+sub matrix_metadata_columns {
+    return qw(annotation present_samples annotated_cds avg_cds_per_present_sample
+        min_cds_length_bp max_cds_length_bp avg_cds_length_bp);
+}
+
 sub write_matrices {
     my ($stage, $samples, $features, $repeat_groups) = @_;
     my $cells = summarize_cells($features, $repeat_groups);
@@ -296,17 +301,27 @@ sub write_matrices {
     open my $groups, '>', "$stage/orthogroup_summary.tsv" or die "Orthogroup summary: $!\n";
     open my $members, '>', "$stage/orthogroup_members.tsv" or die "Orthogroup membership: $!\n";
     open my $excluded, '>>', "$stage/unassigned_genes.tsv" or die "Unassigned features: $!\n";
-    my $header = join "\t", 'orthogroup_id', map { $_->{id} } @$samples;
-    print {$matrix} "$header\n";
-    print {$status} "$header\n";
+    my @metadata_columns = matrix_metadata_columns();
+    my %reserved = map { $_ => 1 } ('orthogroup_id', @metadata_columns);
+    my @sample_columns = map { $reserved{$_->{id}} ? "sample:$_->{id}" : $_->{id} } @$samples;
+    print {$matrix} join("\t", 'orthogroup_id', @metadata_columns, @sample_columns), "\n";
+    print {$status} join("\t", 'orthogroup_id', @sample_columns), "\n";
     print {$groups} "orthogroup_id\tannotated_cds\tpresent_samples\testimated_samples\tunresolved_samples\n";
     print {$members} join("\t", qw(orthogroup_id sample_id gene_id panaroo_gene_id
-        contig start end strand repeat_group_id gene_copy_number_estimate gene_status panaroo_flags)), "\n";
+        contig start end strand repeat_group_id gene_copy_number_estimate gene_status panaroo_flags cds_length_bp annotation)), "\n";
+    my %metadata;
     for my $id (sort keys %$features) {
         my $gene = $features->{$id};
-        if ($gene->{orthogroup}) {
+        if (defined $gene->{orthogroup}) {
+            my $length = $gene->{length};
+            my $annotation = $gene->{annotation} // 'NA';
+            my $meta = $metadata{$gene->{orthogroup}} //= {min => $length, max => $length, total => 0};
+            $meta->{min} = $length if $length < $meta->{min};
+            $meta->{max} = $length if $length > $meta->{max};
+            $meta->{total} += $length;
+            ++$meta->{annotations}{$annotation} unless $annotation eq 'NA';
             print {$members} join("\t", @{$gene}{qw(orthogroup sample id normalized_id contig
-                start end strand repeat_group_id estimate_text status)}, $gene->{panaroo_flags} // ''), "\n";
+                start end strand repeat_group_id estimate_text status)}, $gene->{panaroo_flags} // '', $length, $annotation), "\n";
         } else {
             print {$excluded} join("\t", $gene->{sample}, $gene->{id}, 'CDS', $gene->{normalized_id}, 'panaroo_unassigned'), "\n";
         }
@@ -326,7 +341,16 @@ sub write_matrices {
                 else { ++$unresolved }
             }
         }
-        print {$matrix} join("\t", $group, @values), "\n";
+        my $meta = $metadata{$group};
+        my $annotations = $meta->{annotations} // {};
+        # Prefer informative descriptions, then frequency and a stable lexical tie-break.
+        my ($annotation) = sort {
+            (lc($a) eq 'hypothetical protein') <=> (lc($b) eq 'hypothetical protein')
+                || $annotations->{$b} <=> $annotations->{$a} || $a cmp $b
+        } keys %$annotations;
+        print {$matrix} join("\t", $group, $annotation // 'NA', $present, $genes,
+            sprintf('%.2f', $genes / $present), @{$meta}{qw(min max)},
+            sprintf('%.2f', $meta->{total} / $genes), @values), "\n";
         print {$status} join("\t", $group, @statuses), "\n";
         print {$groups} join("\t", $group, $genes, $present, $estimated, $unresolved), "\n";
     }

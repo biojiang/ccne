@@ -694,6 +694,18 @@ Important outputs:
 | `unassigned_genes.tsv` | Non-CDS features or CDS omitted by Panaroo |
 | `panaroo_samples.tsv` | Sample identifier mapping and CDS assignment counts |
 
+The copy-number matrix begins with the orthogroup ID, representative
+annotation, number of samples with an assigned CDS, number of assigned CDS,
+mean CDS count per present sample, and minimum, maximum and mean member CDS
+lengths in base pairs. Metadata are calculated from the original GFF features
+assigned by Panaroo. The most frequent informative description is used
+(lexical order breaks ties); hypothetical protein is retained when no more
+specific description exists. Unannotated groups are marked NA.
+`orthogroup_members.tsv` retains the original annotation and length per member.
+The status matrix contains only the group ID and sample columns. Join by
+orthogroup ID and sample header. A sample name matching a reserved column is
+prefixed with `sample:` in both matrices.
+
 The original Panaroo output and normalized GFF3 files are retained for
 reproducibility. In each sample, the numerical orthogroup estimate is the
 sum of its independent gene estimates and any fully contained numerical
