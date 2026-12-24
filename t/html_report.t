@@ -51,4 +51,7 @@ print {$states} "g1\testimated\testimated\n";
 close $states;
 eval { write_html_reports($matrix) };
 like($@, qr/Invalid or duplicate status row/, 'duplicate status rows rejected');
+like($matrix_html, qr/id="language".*?value="both".*?value="zh".*?value="en"/s, 'bilingual default and language choices');
+like($matrix_html, qr/data-en="Status heatmap"/, 'heatmap has English label');
+like($matrix_html, qr/language.onchange = localize/, 'language switch updates the report');
 done_testing();

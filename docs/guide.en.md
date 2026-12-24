@@ -231,6 +231,8 @@ Each final TSV has a matching HTML page with embedded data. Enable JavaScript in
 
 ### 8.1 Matrix status heatmap
 
+All HTML reports show Chinese and English by default. Use the language menu to display either language while keeping the current search, filters and page.
+
 The HTML copy-number and status matrices initially show groups with differing sample statuses. Switch to all groups, or filter for undetected, unresolved or fully estimated groups. Green means estimated, gray means undetected and hatching means unresolved. Hover over or focus a cell to see its status. Select the cell to locate its source in the table. Search and filter settings persist when switching views.
 
 ## 9. Validation record
