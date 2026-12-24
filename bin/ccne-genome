@@ -9,7 +9,7 @@ use File::Copy qw(copy);
 use Cwd qw(abs_path);
 use FindBin;
 use lib "$FindBin::RealBin/../lib";
-use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers);
+use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers gene_copy_number_columns);
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
 use CCNE::BatchSummary qw(write_batch_summary);
 use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
@@ -176,6 +176,7 @@ $config{origin_db} = {path => $origin_db, status => file_signature("$origin_db/s
 my ($run_lock, $config_id) = open_run($out, $resume, \%config, [map { $_->[0] } @jobs]);
 $out = abs_path($out);
 
+my $copy_number_header = join("\t", gene_copy_number_columns());
 my (%input_hashes, @sample_runs);
 my $failed = 0;
 for my $job (@jobs) {
@@ -197,6 +198,14 @@ for my $job (@jobs) {
             die "Unexpected sample directory $final\n" unless -d $final && !-l $final
                 && -d "$final/.ccne-checkpoints";
             $state = completed_sample($final, $input_id, $config_id);
+            if ($state && !$annotation_only) {
+                my $report = "$final/gene_copy_number.tsv";
+                open my $fh, '<', $report or die "$report: $!\n";
+                my $header = <$fh> // '';
+                close $fh or die "Read $report: $!\n";
+                chomp $header;
+                undef $state if $header ne $copy_number_header;
+            }
             if ($state) {
                 print STDERR "[$id] Reuse completed sample\n";
             } else {

@@ -12,8 +12,8 @@ print {$assembly} ">contig1\n", 'A' x 1000, "\n>contig2 description\n", 'C' x 10
 close $assembly;
 
 open my $gff, '>', "$dir/genes.gff" or die $!;
-print {$gff} "contig1\ttest\tCDS\t1\t100\t.\t+\t0\tID=gene1\n";
-print {$gff} "contig2\ttest\tCDS\t1\t100\t.\t-\t0\tID=gene2\n";
+print {$gff} "contig1\ttest\tCDS\t1\t100\t.\t+\t0\tID=gene1;Name=alias;product=example%3B%09protein%0Acomplex\n";
+print {$gff} "contig2\ttest\tCDS\t1\t100\t.\t-\t0\tID=gene2;Name=example%20feature\n";
 print {$gff} "contig1\ttest\tCDS\t51\t150\t.\t+\t0\tID=gene3\n";
 close $gff;
 
@@ -52,6 +52,9 @@ while (my $line = <$report>) {
     $rows{$row{gene_id}} = \%row;
 }
 close $report;
+is($rows{gene1}{annotation}, 'example; protein complex', 'product is decoded and kept in one TSV cell');
+is($rows{gene2}{annotation}, 'example feature', 'Name is used when product is missing');
+is($rows{gene3}{annotation}, 'NA', 'missing annotation is reported as NA');
 is($rows{gene1}{reference_median_depth}, 25, 'whole-assembly median excludes padding');
 is($rows{gene1}{gene_median_depth}, 20, 'gene1 median is calculated by its coordinates');
 is($rows{gene1}{contig_median_depth}, 10, 'contig1 median is independent of gene1');

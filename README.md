@@ -726,6 +726,10 @@ over its GFF interval (including zero-depth positions).
 
 Each sample's `gene_copy_number.tsv` contains:
 
+- `annotation`: the feature's GFF3 `product` description, with `Name` as a
+  fallback. Features without a description are marked NA. The batch table
+  includes the same column and can backfill it from GFF3 for older reports.
+
 - `gene_median_depth`, `contig_median_depth`, `reference_median_depth`:
   GC-corrected median depths at three coordinate scales.
 - `copy_number_estimate`: independently supported gene median divided by

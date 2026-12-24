@@ -8,18 +8,19 @@ use CCNE::BatchSummary qw(write_batch_summary);
 use CCNE::GenomeDepth qw(gene_copy_number_columns repeat_group_columns);
 
 sub fixture {
-    my ($batch, $sample, $duplicates) = @_;
+    my ($batch, $sample, $duplicates, $legacy) = @_;
     my $dir = "$batch/$sample";
     mkdir $dir or die $!;
     open my $assembly, '>', "$dir/assembly.fasta" or die $!;
     print {$assembly} ">contig1\n", 'A' x 1000, "\n>contig2\n", 'C' x 500, "\n";
     close $assembly;
     open my $gff, '>', "$dir/genes.gff" or die $!;
-    print {$gff} "contig1\ttest\tCDS\t1\t100\t.\t+\t0\tID=g1\n";
+    print {$gff} "contig1\ttest\tCDS\t1\t100\t.\t+\t0\tID=g1;product=from%20GFF\n";
     print {$gff} "contig2\ttest\tCDS\t1\t100\t.\t-\t0\tID=g2\n";
     close $gff;
 
     my @columns = gene_copy_number_columns();
+    pop @columns if $legacy;
     open my $cn, '>', "$dir/gene_copy_number.tsv" or die $!;
     print {$cn} join("\t", @columns), "\n";
     for my $i (1, 2) {
@@ -29,6 +30,7 @@ sub fixture {
             = ($sample, "g$i", "contig$i", 1, 100, $i == 1 ? '+' : '-', 'CDS', 100,
                 20, $duplicates ? 'repeat_group' : 'estimated',
                 $duplicates ? 'RG000001' : 'NA', $duplicates ? 'NA' : '1.0000');
+        $row{annotation} = 'from report' if $i == 1;
         print {$cn} join("\t", @row{@columns}), "\n";
     }
     close $cn;
@@ -71,7 +73,7 @@ sub read_table {
 
 my $batch = tempdir(CLEANUP => 1);
 fixture($batch, 'A', 1);
-fixture($batch, 'B', 1);
+fixture($batch, 'B', 1, 1);
 my $summary = write_batch_summary(output_dir => $batch,
     samples => [record('A','completed'), record('broken','failed'), record('B','completed')],
     annotator => 'prodigal', copy_numbers => 1, predict_origin => 0);
@@ -95,6 +97,8 @@ my $genes = read_table("$summary/gene_copy_number.tsv");
 is_deeply([map { $_->{sample_id}.'/'.$_->{gene_id} } @$genes],
     [qw(A/g1 A/g2 B/g1 B/g2)], 'sample-local duplicate IDs retained across samples');
 is($genes->[0]{copy_number_estimate}, 'NA', 'unresolved estimates are preserved');
+is_deeply([map { $_->{annotation} } @$genes], ['from report', 'NA', 'from GFF', 'NA'],
+    'batch preserves current annotations and backfills legacy reports from GFF');
 my $groups = read_table("$summary/repeat_gene_groups.tsv");
 is_deeply([map { $_->{sample_id}.'/'.$_->{repeat_group_id} } @$groups],
     [qw(A/RG000001 B/RG000001)], 'repeat group totals remain one row per sample-local group');

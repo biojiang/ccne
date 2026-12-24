@@ -19,13 +19,17 @@ sub open_table {
 # Append one complete sample report, checking the sample-local identifier,
 # the expected feature set and the shared output schema.
 sub append_report {
-    my ($table, $source, $sample, $expected) = @_;
+    my ($table, $source, $sample, $expected, $annotations) = @_;
     open my $in, '<', $source or die "$source: $!\n";
     my $header = <$in>;
     die "Missing header in $source\n" unless defined $header;
     $header =~ s/\r?\n$//;
-    die "Unexpected report columns in $source\n" unless $header eq $table->{header};
     my @columns = @{$table->{columns}};
+    # Earlier copy-number reports can be combined with current reports.
+    my $legacy = $annotations && $columns[-1] eq 'annotation'
+        && $header eq join("\t", @columns[0 .. $#columns - 1]);
+    die "Unexpected report columns in $source\n" unless $legacy || $header eq $table->{header};
+    pop @columns if $legacy;
     my (%seen, %status, %origin, %group_members, %reported_members);
     my ($count, $reference_depth) = (0, undef);
     while (my $line = <$in>) {
@@ -52,6 +56,7 @@ sub append_report {
         if ($table->{key} eq 'repeat_group_id') {
             $reported_members{$key} = $row{member_count};
         }
+        $line .= "\t" . $annotations->{$key} if $legacy;
         print {$table->{fh}} "$line\n" or die "Write $table->{path}: $!\n";
         ++$count;
     }
@@ -125,7 +130,9 @@ sub write_batch_summary {
             @row{qw(contig_count assembly_length_bp assembly_n50_bp)} = assembly_stats($contigs);
             $row{predicted_genes} = scalar @$genes;
             if ($args{copy_numbers}) {
-                my $gene_stats = append_report($tables{genes}, "$dir/gene_copy_number.tsv", $sample, \%gene_ids);
+                my %annotations = map { $_->{id} => $_->{annotation} } @$genes;
+                my $gene_stats = append_report($tables{genes}, "$dir/gene_copy_number.tsv",
+                    $sample, \%gene_ids, \%annotations);
                 my $members = $gene_stats->{group_members};
                 my $group_stats = append_report($tables{groups}, "$dir/repeat_gene_groups.tsv", $sample, $members);
                 for my $group (keys %$members) {

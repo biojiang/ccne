@@ -93,8 +93,12 @@ sub read_genes {
         die "GFF coordinates outside assembly: $id\n"
             unless $ref && $start =~ /^\d+$/ && $end =~ /^\d+$/
                 && $start >= 1 && $end >= $start && $end <= $ref->{length};
+        my $annotation = $attrs{product} || $attrs{Name} || 'NA';
+        $annotation =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
+        $annotation =~ s/[\t\r\n]+/ /g;
+        $annotation =~ s/^\s+|\s+$//g;
         push @genes, {
-            id => $id, contig => $contig, type => $type, start => $start, end => $end,
+            id => $id, annotation => $annotation || 'NA', contig => $contig, type => $type, start => $start, end => $end,
             strand => $strand, phase => $phase, length => $end - $start + 1,
             ref_start => $ref->{start} + $start - 1, ref_end => $ref->{start} + $end,
             hist => {},
@@ -167,7 +171,7 @@ sub gene_copy_number_columns {
         contig_copy_number_estimate gene_to_contig_depth_ratio covered_fraction status
         observed_gene_depth_ratio repeat_group_id raw_alignments confident_alignments
         mapq0_alignments confident_alignment_fraction low_or_unavailable_mapq_fraction
-        mapq0_alignment_fraction min_mapq min_confident_fraction);
+        mapq0_alignment_fraction min_mapq min_confident_fraction annotation);
 }
 
 sub repeat_group_columns {
@@ -221,7 +225,7 @@ sub report_copy_numbers {
             defined($fraction) ? sprintf('%.4f', $fraction) : 'NA',
             defined($fraction) ? sprintf('%.4f', 1 - $fraction) : 'NA',
             $raw ? sprintf('%.4f', $mapq0 / $raw) : 'NA',
-            $min_mapq, $min_confident_fraction), "\n";
+            $min_mapq, $min_confident_fraction, $gene->{annotation} // 'NA'), "\n";
     }
     close $out or die "Write copy numbers: $!\n";
     return ($reference_depth, \%contig_depths);
@@ -377,7 +381,7 @@ sub estimate_copy_numbers {
     }
     $tokens{copy_number_report} = run_stage(%common, name => 'copy_number_report',
         input_id => signature($args{config_id}, 'copy_number_report', $args{annotation_token},
-            @tokens{qw(coverage_reference mapping gc_correction)}),
+            @tokens{qw(coverage_reference mapping gc_correction)}, [gene_copy_number_columns()]),
         outputs => \@report_files, checks => \@checks,
         optional_outputs => ['coverage/gene_intervals.bed'],
         action => sub {
