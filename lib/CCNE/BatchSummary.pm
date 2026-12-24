@@ -3,6 +3,7 @@ use strict;
 use warnings;
 use Exporter qw(import);
 use File::Temp qw(tempdir);
+use CCNE::HtmlReport qw(write_html_reports);
 use CCNE::GenomeDepth qw(read_genes read_contig_origins gene_copy_number_columns repeat_group_columns);
 use CCNE::SequenceOrigin qw(assembly_contigs contig_origin_columns gene_origin_columns);
 our @EXPORT_OK = qw(write_batch_summary);
@@ -184,6 +185,7 @@ sub write_batch_summary {
     for my $table ($summary, values %tables) {
         close $table->{fh} or die "Write $table->{path}: $!\n";
     }
+    write_html_reports($stage);
     rename $stage, $final or die "Publish batch summary: $!\n";
     return $final;
 }

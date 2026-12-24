@@ -9,6 +9,7 @@ use File::Copy qw(copy);
 use Cwd qw(abs_path);
 use FindBin;
 use lib "$FindBin::RealBin/../lib";
+use CCNE::HtmlReport qw(write_html_reports);
 use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers gene_copy_number_columns);
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
 use CCNE::Databases qw(database_path check_mob_database download_database);
@@ -221,6 +222,8 @@ for my $job (@jobs) {
             }
             if ($state) {
                 print STDERR "[$id] Reuse completed sample\n";
+                write_html_reports($final);
+                write_html_reports("$final/mapping_plots") if $plot_mapping;
             } else {
                 die "Both completed and working sample directories exist for $id\n" if -e $work || -l $work;
                 rename $final, $work or die "Reopen sample $id: $!\n";
@@ -316,6 +319,8 @@ for my $job (@jobs) {
                     min_mapq => $min_mapq, min_confident_fraction => $min_confident_fraction);
                 @stages{keys %$coverage} = values %$coverage;
             }
+            write_html_reports($work);
+            write_html_reports("$work/mapping_plots") if $plot_mapping;
             $state = mark_complete($work, $input_id, $config_id, \%stages, time - $started);
             rename $work, $final or die "Publish sample: $!\n";
         }
@@ -356,6 +361,7 @@ unless ($summary_state && ($summary_state->{batch_id} // '') eq $batch_id
     write_state("$out/_ccne/summary.json", {batch_id => $batch_id, files_id => $summary_token});
 } else {
     print STDERR "Reuse batch summary\n";
+    write_html_reports($summary);
 }
 print "Batch summary: $summary\n";
 if ($orthogroup_matrix) {
@@ -375,6 +381,7 @@ if ($orthogroup_matrix) {
         write_state("$out/_ccne/orthogroup_matrix.json", {batch_id => $matrix_batch_id, files_id => $matrix_token});
     } else {
         print STDERR "Reuse orthogroup matrix\n";
+        write_html_reports($matrix);
     }
     print "Orthogroup matrix: $matrix\n";
 }

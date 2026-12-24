@@ -6,6 +6,7 @@ use File::Basename qw(dirname);
 use File::Path qw(make_path);
 use File::Temp qw(tempdir);
 use Cwd qw(abs_path);
+use CCNE::HtmlReport qw(write_html_reports);
 use CCNE::GenomeDepth qw(read_genes);
 use CCNE::SequenceOrigin qw(assembly_contigs);
 our @EXPORT_OK = qw(build_orthogroup_matrix matrix_metadata_columns);
@@ -414,6 +415,7 @@ sub build_orthogroup_matrix {
         print {$list} "panaroo_input/$sample->{internal}.gff\n" if $sample->{cds_count};
     }
     close $list or die "Write Panaroo input list: $!\n";
+    write_html_reports($stage);
     rename $stage, $output or die "Publish orthogroup matrix: $!\n";
     return $output;
 }

@@ -1,0 +1,31 @@
+use strict;
+use warnings;
+use Test::More;
+use File::Temp qw(tempdir);
+use JSON::PP qw(decode_json);
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use CCNE::HtmlReport qw(write_html_reports);
+
+my $dir = tempdir(CLEANUP => 1);
+my $value = '</script><script>alert(1)</script>';
+open my $fh, '>:raw', "$dir/example.tsv" or die $!;
+print {$fh} "id\tannotation\tvalue\nA\t$value\t0.0100\nB\tNA\t\n";
+close $fh;
+write_html_reports($dir);
+open my $report, '<:raw', "$dir/example.html" or die $!;
+my $html = do { local $/; <$report> };
+close $report;
+unlike($html, qr/\Q$value\E/, 'untrusted data cannot terminate the JSON element');
+my ($payload) = $html =~ m{<script type="application/json" id="report">(.+?)</script>}s;
+is_deeply(decode_json($payload)->{rows}, [['A', $value, '0.0100'], ['B', 'NA', '']],
+    'report preserves text, decimal precision and trailing fields');
+open $fh, '>>', "$dir/example.tsv" or die $!;
+print {$fh} "invalid\n";
+close $fh;
+eval { write_html_reports($dir) };
+like($@, qr/Invalid report row/, 'malformed TSV is rejected');
+open $report, '<:raw', "$dir/example.html" or die $!;
+is(do { local $/; <$report> }, $html, 'a failed refresh preserves the prior HTML');
+close $report;
+done_testing();

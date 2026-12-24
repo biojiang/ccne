@@ -616,6 +616,15 @@ ahead of assembly, since they may have been assembled using raw reads.
 Existing assemblies may be supplied in the optional fourth column of a new
 input manifest.
 
+### Offline HTML reports
+
+Each final CCNE TSV report has a matching standalone HTML file in the same
+directory. Open it in a browser with JavaScript enabled to search all columns,
+sort by a column header and browse pages. The data are embedded and no web
+server is needed. The optional mapping plot index links to its local SVG files.
+The original TSV files remain the input for downstream tools. Resume regenerates
+HTML from the verified tables.
+
 ### Batch result summary
 
 After all samples in the manifest finish, CCNE writes a cross-sample report

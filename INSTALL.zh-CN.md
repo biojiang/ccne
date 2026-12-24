@@ -80,6 +80,8 @@ bin/ccne-genome --in samples.tsv --out results --annotator prodigal --cpus 4
 
 使用 Bakta、来源预测或同源基因矩阵时，可分别按需使用 `--bakta-db`、`--predict-origin --origin-db`、`--orthogroup-matrix`。矩阵要求清单中至少有两个同种菌株。输出及续跑参数见 `bin/ccne-genome --help`。
 
+每份最终 TSV 报告都有同名 HTML 页面，包含单样本报告、批次汇总和同源基因矩阵。用浏览器打开即可离线搜索、排序和翻页。比对图索引页面可打开同目录的 SVG 文件。
+
 ## 5. 从源码重建发行包
 
 仓库维护者可在已安装运行组件归档的源码目录执行 `scripts/build-linux-release.sh /path/to/new-release`。脚本从 Git 提交生成精简核心包，并将现成运行环境归档及校验文件置于同一发布目录。各组件的上游版本和可复现环境清单在 `binaries/linux/`。
