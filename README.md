@@ -490,6 +490,10 @@ Bakta 1.11.4 and its Python runtime and helper executables are installed under
 A compatible Linux runtime and Perl are required; no Conda activation is
 needed. SPAdes uses the bundled Python when available.
 
+For a modular Linux x86_64 installation, see the
+[installation guide](INSTALL.zh-CN.md). The core archive and each runtime
+are separate, and databases are configured outside the release archives.
+
 ### Bakta runtime and database
 
 The Bakta runtime is distributed separately as
