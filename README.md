@@ -852,6 +852,8 @@ add `--annotation-only`. Output per sample:
   contig, coordinates and its contig's predicted origin.
 - `mob_recon/contig_report.txt`: original MOB-recon report.
 
+With `--predict-origin`, the sample and batch `gene_copy_number.tsv` reports
+also include a `predicted_origin` column inherited from each feature's contig.
 The output origin categories are `plasmid_predicted`, `chromosome_candidate`
 and `unknown`. MOB-recon initializes non-plasmid assignments as chromosome;
 CCNE treats these calls as chromosome candidates. Contigs shorter than

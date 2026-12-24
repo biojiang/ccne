@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use Exporter qw(import);
 use File::Temp qw(tempdir);
-use CCNE::GenomeDepth qw(read_genes gene_copy_number_columns repeat_group_columns);
+use CCNE::GenomeDepth qw(read_genes read_contig_origins gene_copy_number_columns repeat_group_columns);
 use CCNE::SequenceOrigin qw(assembly_contigs contig_origin_columns gene_origin_columns);
 our @EXPORT_OK = qw(write_batch_summary);
 
@@ -13,23 +13,26 @@ sub open_table {
     open my $fh, '>', $path or die "$path: $!\n";
     my $header = join "\t", @columns;
     print {$fh} "$header\n";
-    return {fh => $fh, path => $path, key => $key, columns => \@columns, header => $header};
+    return {fh => $fh, path => $path, key => $key, columns => \@columns};
 }
 
 # Append one complete sample report, checking the sample-local identifier,
 # the expected feature set and the shared output schema.
 sub append_report {
-    my ($table, $source, $sample, $expected, $annotations) = @_;
+    my ($table, $source, $sample, $expected, $fallback) = @_;
     open my $in, '<', $source or die "$source: $!\n";
     my $header = <$in>;
     die "Missing header in $source\n" unless defined $header;
     $header =~ s/\r?\n$//;
     my @columns = @{$table->{columns}};
-    # Earlier copy-number reports can be combined with current reports.
-    my $legacy = $annotations && $columns[-1] eq 'annotation'
-        && $header eq join("\t", @columns[0 .. $#columns - 1]);
-    die "Unexpected report columns in $source\n" unless $legacy || $header eq $table->{header};
-    pop @columns if $legacy;
+    # Only trailing fields added to the report may be backfilled.
+    my @missing;
+    my $source_count = scalar split /\t/, $header, -1;
+    if ($fallback && $source_count < @columns) {
+        @missing = splice @columns, $source_count;
+    }
+    die "Unexpected report columns in $source\n"
+        if $header ne join("\t", @columns) || grep { !exists $fallback->{$_} } @missing;
     my (%seen, %status, %origin, %group_members, %reported_members);
     my ($count, $reference_depth) = (0, undef);
     while (my $line = <$in>) {
@@ -56,7 +59,7 @@ sub append_report {
         if ($table->{key} eq 'repeat_group_id') {
             $reported_members{$key} = $row{member_count};
         }
-        $line .= "\t" . $annotations->{$key} if $legacy;
+        $line .= "\t" . join("\t", map { $fallback->{$_}{$key} } @missing) if @missing;
         print {$table->{fh}} "$line\n" or die "Write $table->{path}: $!\n";
         ++$count;
     }
@@ -105,7 +108,7 @@ sub write_batch_summary {
     my $summary = open_table($stage, 'sample_summary', 'sample_id', summary_columns());
     my %tables;
     if ($args{copy_numbers}) {
-        $tables{genes} = open_table($stage, 'gene_copy_number', 'gene_id', gene_copy_number_columns());
+        $tables{genes} = open_table($stage, 'gene_copy_number', 'gene_id', gene_copy_number_columns($args{predict_origin}));
         $tables{groups} = open_table($stage, 'repeat_gene_groups', 'repeat_group_id', repeat_group_columns());
     } else {
         $tables{features} = open_table($stage, 'gene_features', 'gene_id',
@@ -130,9 +133,13 @@ sub write_batch_summary {
             @row{qw(contig_count assembly_length_bp assembly_n50_bp)} = assembly_stats($contigs);
             $row{predicted_genes} = scalar @$genes;
             if ($args{copy_numbers}) {
-                my %annotations = map { $_->{id} => $_->{annotation} } @$genes;
+                my %fallback = (annotation => {map { $_->{id} => $_->{annotation} } @$genes});
+                if ($args{predict_origin}) {
+                    my $origins = read_contig_origins("$dir/contig_origin.tsv", $sample, $contigs);
+                    $fallback{predicted_origin} = {map { $_->{id} => $origins->{$_->{contig}} } @$genes};
+                }
                 my $gene_stats = append_report($tables{genes}, "$dir/gene_copy_number.tsv",
-                    $sample, \%gene_ids, \%annotations);
+                    $sample, \%gene_ids, \%fallback);
                 my $members = $gene_stats->{group_members};
                 my $group_stats = append_report($tables{groups}, "$dir/repeat_gene_groups.tsv", $sample, $members);
                 for my $group (keys %$members) {

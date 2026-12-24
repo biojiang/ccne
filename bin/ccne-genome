@@ -176,7 +176,7 @@ $config{origin_db} = {path => $origin_db, status => file_signature("$origin_db/s
 my ($run_lock, $config_id) = open_run($out, $resume, \%config, [map { $_->[0] } @jobs]);
 $out = abs_path($out);
 
-my $copy_number_header = join("\t", gene_copy_number_columns());
+my $copy_number_header = join("\t", gene_copy_number_columns($predict_origin));
 my (%input_hashes, @sample_runs);
 my $failed = 0;
 for my $job (@jobs) {
@@ -298,7 +298,7 @@ for my $job (@jobs) {
                 my $coverage = estimate_copy_numbers(sample => $id, sample_dir => $work,
                     assembly => $assembly, gff => "$work/genes.gff", config_id => $config_id,
                     assembly_token => $stages{assembly}, annotation_token => $stages{annotation},
-                    read_qc_token => $stages{read_qc}, threads => $cpus,
+                    read_qc_token => $stages{read_qc}, origin_token => $stages{origin}, threads => $cpus,
                     tools => \%coverage_tools, run => \&run_tool, plot_mapping => $plot_mapping,
                     min_mapq => $min_mapq, min_confident_fraction => $min_confident_fraction);
                 @stages{keys %$coverage} = values %$coverage;

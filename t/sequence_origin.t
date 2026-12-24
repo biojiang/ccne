@@ -4,7 +4,8 @@ use Test::More;
 use File::Temp qw(tempdir);
 use FindBin;
 use lib "$FindBin::Bin/../lib";
-use CCNE::SequenceOrigin qw(predict_sequence_origin);
+use CCNE::GenomeDepth qw(read_contig_origins gene_copy_number_columns);
+use CCNE::SequenceOrigin qw(predict_sequence_origin assembly_contigs);
 
 my $dir = tempdir(CLEANUP => 1);
 open my $assembly, '>', "$dir/assembly.fasta" or die $!;
@@ -73,4 +74,13 @@ is($g->{gene_contigA}{predicted_origin}, $c->{contigA}{predicted_origin},
 is($g->{gene_contigB}{start}, 10, 'gene coordinates preserved');
 is($g->{gene_short}{predicted_origin}, 'unknown', 'gene on short contig remains unknown');
 is($g->{gene_unreported}{prediction_status}, 'not_reported', 'gene on missing contig remains traceable');
+my ($reference) = assembly_contigs("$dir/assembly.fasta");
+my $origin_file = "$dir/contig_origin.tsv";
+is_deeply(read_contig_origins($origin_file, 'demo', $reference),
+    {map { $_ => $c->{$_}{predicted_origin} } keys %$c},
+    'copy-number report lookup preserves all origin labels');
+eval { read_contig_origins($origin_file, 'other_sample', $reference) };
+like($@, qr/Invalid or duplicate contig origin/, 'origin rows from another sample are rejected');
+is_deeply([gene_copy_number_columns(1)], [gene_copy_number_columns(), 'predicted_origin'],
+    'prediction adds a trailing origin column only when enabled');
 done_testing();

@@ -8,7 +8,8 @@ use File::Basename qw(dirname);
 use CCNE::MappingPlots qw(write_mapping_plots);
 use CCNE::MappingQC qw(find_repeat_groups collect_mapping_quality add_group_depth group_histogram);
 use CCNE::Resume qw(signature run_stage);
-our @EXPORT_OK = qw(prepare_reads estimate_copy_numbers read_genes gene_copy_number_columns repeat_group_columns);
+our @EXPORT_OK = qw(prepare_reads estimate_copy_numbers read_genes read_contig_origins
+    gene_copy_number_columns repeat_group_columns);
 
 # The combined reference keeps deepTools' GC sampling on a single sequence.
 # Padding prevents alignments across artificial contig junctions.
@@ -165,13 +166,40 @@ sub depth_histograms {
     die "Depth does not cover combined reference\n" unless $previous_end == $reference_length;
 }
 
+sub read_contig_origins {
+    my ($path, $sample, $contigs) = @_;
+    open my $in, '<', $path or die "$path: $!\n";
+    my $header = <$in> // '';
+    die "Invalid contig origin header in $path\n"
+        unless $header =~ /^sample_id\tcontig\tcontig_length\tpredicted_origin\t/;
+    my $column_count = scalar split /\t/, $header, -1;
+    my %origins;
+    while (my $line = <$in>) {
+        $line =~ s/\r?\n$//;
+        my @values = split /\t/, $line, -1;
+        my ($id, $contig, $length, $origin) = @values;
+        die "Invalid or duplicate contig origin in $path\n"
+            unless @values == $column_count && $id eq $sample
+                && exists($contigs->{$contig}) && !exists($origins{$contig})
+                && $length eq $contigs->{$contig}{length}
+                && $origin =~ /\A(?:plasmid_predicted|chromosome_candidate|unknown)\z/;
+        $origins{$contig} = $origin;
+    }
+    close $in or die "Read $path: $!\n";
+    die "Incomplete contig origin report in $path\n" unless keys(%origins) == keys(%$contigs);
+    return \%origins;
+}
+
 sub gene_copy_number_columns {
-    return qw(sample_id gene_id contig start end strand feature_type
+    my ($include_origin) = @_;
+    my @columns = qw(sample_id gene_id contig start end strand feature_type
         length gene_median_depth contig_median_depth reference_median_depth copy_number_estimate
         contig_copy_number_estimate gene_to_contig_depth_ratio covered_fraction status
         observed_gene_depth_ratio repeat_group_id raw_alignments confident_alignments
         mapq0_alignments confident_alignment_fraction low_or_unavailable_mapq_fraction
         mapq0_alignment_fraction min_mapq min_confident_fraction annotation);
+    push @columns, 'predicted_origin' if $include_origin;
+    return @columns;
 }
 
 sub repeat_group_columns {
@@ -181,7 +209,7 @@ sub repeat_group_columns {
 }
 
 sub report_copy_numbers {
-    my ($sample, $output, $contigs, $genes, $min_mapq, $min_confident_fraction) = @_;
+    my ($sample, $output, $contigs, $genes, $min_mapq, $min_confident_fraction, $origins) = @_;
     my (%genome_hist, $length);
     $length = 0;
     for my $contig (values %$contigs) {
@@ -190,7 +218,7 @@ sub report_copy_numbers {
     }
     my $reference_depth = median_depth(\%genome_hist, $length);
     open my $out, '>', $output or die "$output: $!\n";
-    print {$out} join("\t", gene_copy_number_columns()), "\n";
+    print {$out} join("\t", gene_copy_number_columns($origins)), "\n";
     my %contig_depths = map { $_ => median_depth($contigs->{$_}{hist}, $contigs->{$_}{length}) }
         keys %$contigs;
     for my $gene (@$genes) {
@@ -225,7 +253,8 @@ sub report_copy_numbers {
             defined($fraction) ? sprintf('%.4f', $fraction) : 'NA',
             defined($fraction) ? sprintf('%.4f', 1 - $fraction) : 'NA',
             $raw ? sprintf('%.4f', $mapq0 / $raw) : 'NA',
-            $min_mapq, $min_confident_fraction, $gene->{annotation} // 'NA'), "\n";
+            $min_mapq, $min_confident_fraction, $gene->{annotation} // 'NA',
+            $origins ? ($origins->{$gene->{contig}}) : ()), "\n";
     }
     close $out or die "Write copy numbers: $!\n";
     return ($reference_depth, \%contig_depths);
@@ -379,9 +408,11 @@ sub estimate_copy_numbers {
         push @report_files, 'mapping_plots', 'coverage/raw_depth.bedgraph';
         push @checks, 'mapping_plots/index.tsv', 'coverage/raw_depth.bedgraph';
     }
+    my $include_origin = defined $args{origin_token};
     $tokens{copy_number_report} = run_stage(%common, name => 'copy_number_report',
         input_id => signature($args{config_id}, 'copy_number_report', $args{annotation_token},
-            @tokens{qw(coverage_reference mapping gc_correction)}, [gene_copy_number_columns()]),
+            @tokens{qw(coverage_reference mapping gc_correction)}, [gene_copy_number_columns($include_origin)],
+            $include_origin ? ($args{origin_token}) : ()),
         outputs => \@report_files, checks => \@checks,
         optional_outputs => ['coverage/gene_intervals.bed'],
         action => sub {
@@ -395,9 +426,11 @@ sub estimate_copy_numbers {
             my $groups = find_repeat_groups("$dir/reference.fasta", $genes);
             collect_mapping_quality($tools, $report_dir, $genes, $args{min_mapq});
             depth_histograms($tools, $report_dir, $contigs, $order, $genes, $reference_length);
+            my $origins = $include_origin
+                ? read_contig_origins("$root/contig_origin.tsv", $args{sample}, $contigs) : undef;
             my ($reference_depth, $contig_depths) =
                 report_copy_numbers($args{sample}, "$attempt/gene_copy_number.tsv",
-                    $contigs, $genes, $args{min_mapq}, $args{min_confident_fraction});
+                    $contigs, $genes, $args{min_mapq}, $args{min_confident_fraction}, $origins);
             report_repeat_groups($args{sample}, "$attempt/repeat_gene_groups.tsv", $groups, $reference_depth);
             if ($args{plot_mapping}) {
                 write_mapping_plots(sample => $args{sample}, sample_dir => $attempt,
