@@ -1,5 +1,5 @@
 # ccne: Carbapenemase-encoding gene Copy Number Estimator
-[中文操作指南与三株大肠杆菌验证记录](GUIDE.zh-CN.md) · [安装与配置](INSTALL.zh-CN.md)
+[中英文离线文档站 / Bilingual offline guide](docs/index.html) · [中文指南](GUIDE.zh-CN.md) · [English guide](docs/guide.en.md) · [安装与配置](INSTALL.zh-CN.md)
 
 # Introduction
 **C**arbapenemase-encoding gene **C**opy **N**umber **E**stimator (ccne) is a tool to estimate the copy number of AMR genes. It uses housekeeping gene as the reference and compares the count of reads that mapped to AMR genes with the count of reads that mapped to the reference gene. 

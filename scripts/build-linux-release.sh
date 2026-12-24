@@ -24,7 +24,7 @@ stage=$(mktemp -d "$(dirname -- "$destination")/.ccne-release.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 core="$prefix.tar.gz"
 git archive --format=tar.gz --prefix="$prefix/" --output="$stage/$core" HEAD \
-    LICENSE README.md INSTALL.zh-CN.md GUIDE.zh-CN.md bin/ccne-genome bin/ccne-matrix lib/CCNE \
+    LICENSE README.md INSTALL.zh-CN.md GUIDE.zh-CN.md docs/index.html docs/guide.en.md bin/ccne-genome bin/ccne-matrix lib/CCNE \
     scripts/install-runtime.sh config/runtime-archives.tsv binaries/linux/README.md \
     binaries/linux/licenses binaries/linux/*-runtime-linux-64.txt \
     binaries/linux/spades.py binaries/linux/spades binaries/linux/prodigal \

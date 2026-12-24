@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CCNE · Documentation</title>
+<style>
+:root{--ink:#192f3c;--muted:#526a76;--accent:#006c65;--border:#dde6e8;--pale:#eff7f5;--nav:280px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #499b98;outline-offset:3px}
+header{position:sticky;top:0;z-index:5;background:white;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 30px;gap:22px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:790;letter-spacing:-.04em;color:var(--ink);font-size:23px}
+.brand i{display:inline-grid;grid-template-columns:repeat(3,5px);gap:3px;height:25px;align-items:end}
+.brand b{background:var(--accent);height:100%;border-radius:2px}.brand b:first-child{height:50%}.brand b:last-child{height:72%}
+#sub{font-size:14px;color:var(--muted);border-left:1px solid var(--border);padding-left:20px}
+#lang{margin-left:auto;display:flex;gap:4px;background:#edf2f3;padding:4px;border-radius:8px}
+#lang a{font-size:14px;color:var(--muted);padding:3px 13px;border-radius:6px}
+#lang a[aria-current]{background:white;color:var(--accent);font-weight:650;box-shadow:0 1px 3px #10312e1a}
+aside{position:fixed;inset:68px auto 0 0;width:var(--nav);padding:28px 20px;background:#f7fafb;border-right:1px solid var(--border);overflow:auto}
+input{width:100%;font-size:14px;border:1px solid #c6d7dc;background:white;padding:9px 11px;border-radius:7px}
+nav h3{font-size:13px;margin:24px 12px 6px;color:var(--muted)}
+nav a{display:block;font-size:15px;padding:7px 12px;color:#314956;border-radius:6px;line-height:1.55}
+nav a[aria-current]{background:#dff1eb;color:var(--accent);font-weight:650}
+nav a:hover{background:#e9f2f2;text-decoration:none}
+nav small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:4px}
+main{margin-left:var(--nav);display:grid;grid-template-columns:minmax(0,820px) minmax(150px,205px);justify-content:center;gap:clamp(28px,4vw,68px);padding:35px clamp(32px,5vw,76px) 65px}
+article{min-width:0;overflow-wrap:anywhere}
+#crumb{font-size:14px;color:var(--muted)}
+h1{font-size:clamp(30px,3vw,42px);line-height:1.25;letter-spacing:-.04em;margin:12px 0 30px}
+h2{font-size:23px;line-height:1.4;margin:32px 0 12px;scroll-margin-top:90px}
+p{margin:12px 0}li{margin:6px 0}ul,ol{padding-left:25px}
+code,pre{font:14px/1.7 Consolas,"SFMono-Regular",monospace}
+code{color:#065f58;background:var(--pale);padding:2px 5px;border-radius:4px}
+pre{position:relative;padding:20px 22px;background:#122d38;border-radius:9px;color:#eaf7f6;overflow:auto}
+pre code{color:inherit;background:none;padding:0;display:block;min-width:max-content;padding-right:70px}
+pre button{position:absolute;top:12px;right:12px;background:#224553;border:1px solid #496571;border-radius:5px;color:white;font-size:12px;padding:3px 9px}
+.wide{overflow-x:auto;border:1px solid var(--border);border-radius:8px;margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+td,th{padding:11px 15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+th{background:#f1f6f7}tr:last-child td{border-bottom:0}
+#toc{position:sticky;top:105px;align-self:start;padding-left:18px;border-left:1px solid var(--border);font-size:14px}
+#toc strong{display:block;margin-bottom:10px}
+#toc a{display:block;color:var(--muted);line-height:1.5;margin:9px 0}
+footer{display:flex;justify-content:space-between;gap:12px;margin-top:42px;border-top:1px solid var(--border);padding-top:24px}
+footer a{font-weight:600;max-width:49%}footer a:last-child{margin-left:auto;text-align:right}
+#menu{display:none;border:0;background:none;font-size:22px;padding:4px}
+@media(max-width:1070px){main{display:block}#toc{display:none}}
+@media(max-width:780px){header{padding:0 16px;gap:12px}#menu{display:block}#sub{display:none}aside{display:none;z-index:4;width:min(320px,90vw);box-shadow:12px 0 30px #142b3920}aside.open{display:block}main{margin:0;padding:25px 20px}#lang a{padding:3px 9px}h1{font-size:29px}h2{font-size:21px}pre{padding:18px 14px}}
+@media print{header,aside,#toc,footer,pre button{display:none}main{margin:0;padding:0;display:block}pre{white-space:pre-wrap;color:var(--ink);background:white}pre code{min-width:0;padding:0}.wide{overflow:visible}}
+</style>
+</head>
+<body>
+<header>
+<button id="menu" aria-controls="sidebar" aria-expanded="false">☰</button>
+<a class="brand" href="#/zh/gettingstarted/quickstart"><i aria-hidden="true"><b></b><b></b><b></b></i>CCNE</a>
+<span id="sub"></span><div id="lang"><a lang="zh-CN">中文</a><a lang="en">English</a></div>
+</header>
+<aside id="sidebar"><input type="search" id="search"><nav></nav></aside>
+<main><article><div id="crumb"></div><h1></h1><div id="content"></div><footer></footer></article><div id="toc"></div></main>
+<script id="data" type="application/json"><!--CHAPTERS--></script>
+<script>
+const el = selector => document.querySelector(selector);
+const book = JSON.parse(el('#data').textContent);
+const ui = {
+  zh: {sub:'操作指南',menu:'章节目录',search:'搜索文档或参数',groups:['入门','命令与示例','报告与验证'],toc:'本页目录',copy:'复制',done:'已复制',fail:'请手动复制',empty:'没有匹配的章节'},
+  en: {sub:'User guide',menu:'Chapters',search:'Search docs or options',groups:['Getting started','Commands and examples','Reports and validation'],toc:'On this page',copy:'Copy',done:'Copied',fail:'Select text to copy',empty:'No matching chapters'}
+};
+let lang, pages, active, labels;
+const search = el('#search'), nav = el('nav'), panel = el('aside');
+function href(index, language=lang) {return '#/'+language+'/'+book[language][index].route;}
+function link(title, url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.textContent = title;
+  return a;
+}
+function toggle(open) {
+  panel.classList.toggle('open', open);
+  el('#menu').setAttribute('aria-expanded', String(open));
+}
+function navigation() {
+  nav.replaceChildren();
+  const q = search.value.trim().toLowerCase();
+  pages.forEach((page,index) => {
+    if (!q && [0,3,6].includes(index)) {
+      const h = document.createElement('h3');
+      h.textContent = labels.groups[index===0?0:index===3?1:2];
+      nav.append(h);
+    }
+    const item = link(page.title,href(index));
+    if (q) {
+      const pos = (page.title+' '+page.text).toLowerCase().indexOf(q);
+      if (pos < 0) return;
+      const snippet = document.createElement('small');
+      const str = page.title+' '+page.text;
+      snippet.textContent = (pos>22?'…':'')+str.slice(Math.max(0,pos-22),pos+52)+'…';
+      item.append(snippet);
+    }
+    if (active === index) item.setAttribute('aria-current','page');
+    nav.append(item);
+  });
+  if (!nav.children.length) nav.textContent = labels.empty;
+}
+function render() {
+  const parts = location.hash.replace(/^#\//,'').split('/');
+  lang = parts[0] === 'en' ? 'en':'zh';
+  if (parts[0]==='en'||parts[0]==='zh') parts.shift();
+  const section = /^s\d+$/.test(parts.at(-1)) ? parts.pop() : '';
+  pages = book[lang];
+  labels = ui[lang];
+  active = Math.max(0,pages.findIndex(p=>p.route===parts.join('/')));
+  const page = pages[active];
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN':'en';
+  document.title = page.title+' · CCNE';
+  el('#sub').textContent = labels.sub;
+  el('#menu').setAttribute('aria-label',labels.menu);
+  el('.brand').href = href(0);
+  el('#crumb').textContent = labels.groups[active<3?0:active<6?1:2];
+  el('h1').textContent = page.title;
+  el('#content').innerHTML = page.html;
+  el('#lang').querySelectorAll('a').forEach((a,i) => {
+    const language = i ? 'en':'zh';
+    a.href = href(active,language)+(section?'/'+section:'');
+    if(language===lang) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+  });
+  search.placeholder = labels.search;
+  search.setAttribute('aria-label',labels.search);
+  search.value = '';
+  navigation();
+  toggle(false);
+  const toc = el('#toc');
+  toc.replaceChildren();
+  const headings = document.querySelectorAll('article h2');
+  toc.hidden = !headings.length;
+  if (headings.length) {
+    const title = document.createElement('strong');
+    title.textContent = labels.toc;
+    toc.append(title);
+    headings.forEach(h=>toc.append(link(h.textContent,href(active)+'/'+h.id)));
+  }
+  const footer = el('footer');
+  footer.replaceChildren();
+  if(active>0) footer.append(link('← '+pages[active-1].title,href(active-1)));
+  if(active+1<pages.length) footer.append(link(pages[active+1].title+' →',href(active+1)));
+  for(const pre of document.querySelectorAll('pre')) {
+    const button = document.createElement('button');
+    button.textContent = labels.copy;
+    button.onclick = async () => {
+      const code = pre.querySelector('code');
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = labels.done;
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        button.textContent = labels.fail;
+      }
+    };
+    pre.append(button);
+  }
+  if(section && el('#'+section)) el('#'+section).scrollIntoView(); else window.scrollTo(0,0);
+}
+for(const pages of Object.values(book)) for(const page of pages) {
+  const content = document.createElement('template');
+  content.innerHTML = page.html;
+  page.text = Array.from(content.content.children, node => node.textContent).join(' ');
+}
+el('#menu').onclick = () => toggle(!panel.classList.contains('open'));
+search.oninput = navigation;
+search.onkeydown = event => {
+  if (event.key === 'Enter' && search.value.trim()) nav.querySelector('a')?.click();
+};
+nav.onclick = event => {if(event.target.closest('a')) toggle(false);};
+document.addEventListener('keydown', e=>{if(e.key==='Escape') toggle(false);});
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
