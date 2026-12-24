@@ -11,12 +11,14 @@ use FindBin;
 use lib "$FindBin::RealBin/../lib";
 use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers gene_copy_number_columns);
 use CCNE::SequenceOrigin qw(predict_sequence_origin);
+use CCNE::Databases qw(database_path check_mob_database download_database);
 use CCNE::BatchSummary qw(write_batch_summary);
 use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
 use CCNE::Resume qw(signature file_signature read_state write_state open_run run_stage
     completed_sample mark_complete files_token archive_path);
 
 my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db, $orthogroup_matrix, $resume);
+my ($download_db, $db_root);
 my $cpus = 1;
 my $min_mapq = 20;
 my $min_confident_fraction = 0.8;
@@ -25,7 +27,8 @@ my $usage = <<'HELP';
 Usage: ccne-genome --in samples.tsv [--check-input | --out DIR] [--resume] [--cpus 4]
                    [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
                    [--min-mapq 20] [--min-confident-fraction 0.8]
-                   [--predict-origin] [--origin-db PATH] [--orthogroup-matrix]
+                   [--predict-origin] [--origin-db PATH] [--orthogroup-matrix] [--db-root DIR]
+       ccne-genome --download-db bakta|mob-suite [--db-root DIR]
 Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
 Paths are relative to the manifest. Assembly input is uncompressed FASTA.
 Quality-controls paired reads with HTStream before SPAdes and mapping.
@@ -44,16 +47,31 @@ Use --predict-origin for optional MOB-recon contig and gene origin predictions.
 Batch-level TSV reports are written to _summary/ after all samples finish.
 Use --orthogroup-matrix to infer CDS orthogroups between isolates of the
 same bacterial species with Panaroo and create a copy-number matrix.
+Use --download-db to install and initialize the selected database without a sample manifest.
+Use --db-root to choose a shared database root (default: db/ under CCNE).
 Use --resume to continue an existing checkpointed batch.
 Existing output directories are protected without --resume.
 HELP
-GetOptions('in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
+GetOptions('download-db=s' => \$download_db, 'db-root=s' => \$db_root, 'in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
     'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
     'min-mapq=i' => \$min_mapq, 'min-confident-fraction=f' => \$min_confident_fraction,
     'predict-origin' => \$predict_origin, 'origin-db=s' => \$origin_db,
     'orthogroup-matrix' => \$orthogroup_matrix, 'resume' => \$resume,
     'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'help' => \$help) or die $usage;
 if ($help) { print $usage; exit 0 }
+die "--db-root requires a directory path\n" if defined($db_root) && !length($db_root);
+$db_root //= File::Spec->catdir(dirname($FindBin::RealBin), 'db');
+if (defined $download_db) {
+    die "Use --download-db with --db-root and without analysis options.\n"
+        if @ARGV || defined($input) || defined($out) || $check || $resume || $annotation_only
+            || $plot_mapping || $predict_origin || $orthogroup_matrix || defined($bakta_db)
+            || defined($origin_db) || $cpus != 1 || $annotator ne 'bakta'
+            || $min_mapq != 20 || $min_confident_fraction != 0.8;
+    my ($path, $installed) = download_database(name => $download_db, root => $db_root,
+        resolve => \&executable, run => \&run_tool);
+    print $installed ? "Database installed: $path\n" : "Database already available: $path\n";
+    exit 0;
+}
 die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
 die "--min-mapq must be from 1 to 254\n" unless $min_mapq >= 1 && $min_mapq <= 254;
 die "--min-confident-fraction must be greater than 0 and at most 1\n"
@@ -94,9 +112,10 @@ die "--orthogroup-matrix requires at least two input samples\n" if $orthogroup_m
 if ($check) { print scalar(@jobs), " valid sample(s)\n"; exit 0 }
 
 sub executable {
-    my ($name) = @_;
+    my ($name, $component) = @_;
+    $component //= $name;
     my $bundled = File::Spec->catdir($FindBin::RealBin, "..", "binaries", $^O);
-    for my $dir ($bundled, File::Spec->catdir($bundled, $name, "bin"), File::Spec->path) {
+    for my $dir ($bundled, File::Spec->catdir($bundled, $component, "bin"), File::Spec->path) {
         my $path = File::Spec->catfile($dir, $name);
         return abs_path($path) if -f $path && -x _;
     }
@@ -105,9 +124,8 @@ sub executable {
 my $panaroo = executable('panaroo') if $orthogroup_matrix;
 my $annotation_tool = executable($annotator);
 if ($annotator eq 'bakta') {
-    $bakta_db //= $ENV{BAKTA_DB} // File::Spec->catdir(
-        $FindBin::RealBin, '..', 'db', 'bakta', 'db-light');
-    die "Bakta database not found: $bakta_db (see README.md or use --bakta-db)\n"
+    $bakta_db //= $ENV{BAKTA_DB} // database_path($db_root, 'bakta');
+    die "Bakta database not found: $bakta_db (use --download-db bakta or --bakta-db PATH)\n"
         unless -d $bakta_db && -r "$bakta_db/version.json";
     $bakta_db = abs_path($bakta_db);
 }
@@ -136,13 +154,8 @@ if ($predict_origin) {
     my $path = File::Spec->catfile($FindBin::RealBin, '..', 'binaries', $^O,
         'mob-suite', 'bin', 'mob_recon');
     $mob_recon = -f $path && -x _ ? abs_path($path) : executable('mob_recon');
-    $origin_db //= File::Spec->catdir($FindBin::RealBin, '..', 'db', 'mob-suite');
-    for my $file (qw(status.txt ncbi_plasmid_full_seqs.fas ncbi_plasmid_full_seqs.fas.msh
-        clusters.txt rep.dna.fas repetitive.dna.fas mob.proteins.faa mpf.proteins.faa
-        orit.fas taxa.sqlite host_range_literature_plasmidDB.txt)) {
-        die "MOB-suite database not initialized: $origin_db/$file (see README.md)\n"
-            unless -f "$origin_db/$file" && -r _ && -s _;
-    }
+    $origin_db //= database_path($db_root, 'mob-suite');
+    check_mob_database($origin_db);
     $origin_db = abs_path($origin_db);
 }
 sub run_tool {

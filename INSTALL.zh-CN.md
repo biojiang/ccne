@@ -44,25 +44,24 @@ scripts/install-runtime.sh panaroo "$release"
 | Bakta 6.0 Light，用于本包的 Bakta 1.11.4 | [下载 db-light.tar.xz](https://zenodo.org/records/14916843/files/db-light.tar.xz?download=1) | `db/bakta/db-light/` | `--bakta-db /data/db/bakta/db-light` 或环境变量 `BAKTA_DB` |
 | MOB-suite 3.1.9 兼容参考库 | [下载 data.tar.gz](https://zenodo.org/records/10304948/files/data.tar.gz?download=1) | `db/mob-suite/` | `--origin-db /data/db/mob-suite` |
 
-**Bakta**。推荐用随组件提供的官方安装命令下载并完成初始化。选择共享路径时，可以修改 `--output` 指向外置磁盘。
+安装对应的运行组件后，可直接用 `ccne-genome` 下载和初始化所需数据库。以下命令将数据库放到共享目录。
 
 ```bash
-mkdir -p db/bakta
-PATH="$PWD/binaries/linux/bakta/bin:$PATH" \
-  binaries/linux/bakta/bin/bakta_db download --type light --output "$PWD/db/bakta"
+bin/ccne-genome --download-db bakta --db-root /data/db/ccne
+bin/ccne-genome --download-db mob-suite --db-root /data/db/ccne
 ```
 
-从链接手动下载的归档用 `tar -xJf db-light.tar.xz -C db/bakta` 解压，`--bakta-db` 要指向包含 `version.json` 的数据库目录。首次安装建议使用官方安装命令完成依赖初始化。在离线服务器上，复制已初始化的整个目录，然后指定其路径。数据库版本和安装细节见 [Bakta 官方文档](https://github.com/oschwengers/bakta#database)。
+下载命令独立于样本分析。省略 `--db-root` 时写入 CCNE 安装目录下的 `db/`。自定义根目录中的布局仍为 `bakta/db-light/` 和 `mob-suite/`，分析时传入相同的 `--db-root` 即可识别。显式的 `--bakta-db`、`--origin-db` 优先于根目录，`BAKTA_DB` 也可覆盖 Bakta 的根目录设置。检测到完整数据库时会直接复用，下载和初始化都成功后才发布到目标目录。
 
-**MOB-suite**。以上链接提供原始数据库归档。用安装的 MOB-suite 初始化数据库，生成分析所需的本地索引。
+使用上述共享根目录运行包含 Bakta 注释和来源预测的流程：
 
 ```bash
-mkdir -p db/mob-suite
-PATH="$PWD/binaries/linux/mob-suite/bin:$PATH" \
-  binaries/linux/mob-suite/bin/mob_init -d "$PWD/db/mob-suite"
+bin/ccne-genome --in samples.tsv --out results --db-root /data/db/ccne --predict-origin --cpus 4
 ```
 
-离线服务器可复制一份已初始化的 MOB-suite 数据库，用 `--origin-db` 指向包含 `status.txt`、`clusters.txt` 和 `taxa.sqlite` 的目录。初始化细节见 [MOB-suite 官方文档](https://github.com/phac-nml/mob-suite#databases)。
+**Bakta**。CCNE 调用 `bakta_db` 获取当前 Bakta 版本兼容的 Light 数据库。手动下载时，归档可用 `tar -xJf db-light.tar.xz -C db/bakta` 解压，数据库路径应指向包含 `version.json` 的目录。离线配置时可复制在联网机器上初始化好的整个目录。版本和初始化说明见 [Bakta 官方文档](https://github.com/oschwengers/bakta#database)。
+
+**MOB-suite**。CCNE 调用 `mob_init` 下载原始数据库并建立本地索引。离线配置时可复制在联网机器上初始化好的整个目录，路径应包含 `status.txt`、`clusters.txt` 和 `taxa.sqlite`。初始化说明见 [MOB-suite 官方文档](https://github.com/phac-nml/mob-suite#databases)。
 
 ## 4. 运行示例
 

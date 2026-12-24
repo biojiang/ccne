@@ -77,8 +77,7 @@ with CCNE's `--origin-db`, or initialize your own database directory once
 with the bundled executable:
 
 ```sh
-mkdir -p db/mob-suite
-PATH="$PWD/binaries/linux/mob-suite/bin:$PATH" binaries/linux/mob-suite/bin/mob_init -d "$PWD/db/mob-suite"
+bin/ccne-genome --download-db mob-suite
 ```
 
 Routine CCNE analyses use the bundled runtime directly and do not require

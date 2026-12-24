@@ -517,12 +517,12 @@ Once installed, it is only read during analysis. To download and install
 the compatible light database via Bakta's official tool:
 
 ```sh
-mkdir -p db/bakta
-PATH="$PWD/binaries/linux/bakta/bin:$PATH" binaries/linux/bakta/bin/bakta_db download --type light --output db/bakta
+bin/ccne-genome --download-db bakta
 ```
 
+Pass `--db-root DIR` to install and use databases under a shared root.
 For an existing Bakta database, use `--bakta-db PATH` or set `BAKTA_DB`.
-The runtime and the database must match Bakta's database schema.
+The runtime and database schema must be compatible.
 
 ### Copy number analysis runtime
 
