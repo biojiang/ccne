@@ -81,6 +81,12 @@ The sample manifest is a tab-separated file with no header. Each row contains a 
 
 The example below shows the input layout and a preview of the per-gene report. To inspect the archived results, extract [ecoli-reports.zip](docs/examples/ecoli-reports.zip) and open the `ecoli-reports` directory.
 
+| Strain | ENA run accession | Sample accession |
+|---|---|---|
+| MG1655 | [DRR171212](https://www.ebi.ac.uk/ena/browser/view/DRR171212) | SAMD00162285 |
+| W3110 | [SRR306102](https://www.ebi.ac.uk/ena/browser/view/SRR306102) | SAMN00631872 |
+| BW25113 | [ERR10183273](https://www.ebi.ac.uk/ena/browser/view/ERR10183273) | SAMEA111351667 |
+
 ```text
 $ head -n 3 samples.tsv
 MG1655   reads/DRR171212_1.fastq.gz    reads/DRR171212_2.fastq.gz
