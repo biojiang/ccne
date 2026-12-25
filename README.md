@@ -79,8 +79,6 @@ SRR14561347     570     2127    3.73157894736842
 
 The sample manifest is a tab-separated file with no header. Each row contains a sample ID and the paths to the paired FASTQ files. An optional fourth column specifies an existing, uncompressed FASTA assembly.
 
-The example below shows the input layout and a preview of the per-gene report. To inspect the archived results, extract [ecoli-reports.zip](docs/examples/ecoli-reports.zip) and open the `ecoli-reports` directory.
-
 
 ```text
 $ head -n 3 samples.tsv
