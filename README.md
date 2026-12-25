@@ -91,9 +91,9 @@ $ ccne-genome --in samples.tsv --check-input
 $ ccne-genome --in samples.tsv --out results --cpus 4
 $ ls results
 BW25113  MG1655  W3110  _ccne  _summary
-$ head -n 2 results/MG1655/gene_copy_number.tsv | cut -f1,2,9,11,12,16
-sample_id  gene_id       gene_median_depth  reference_median_depth  copy_number_estimate  status
-MG1655     GDAJIP_00001  55                 57                      0.9649                estimated
+$ head -n 2 results/_summary/gene_copy_number.tsv
+sample_id	gene_id	contig	start	end	strand	feature_type	length	gene_median_depth	contig_median_depth	reference_median_depth	copy_number_estimate	contig_copy_number_estimate	gene_to_contig_depth_ratio	covered_fraction	status	observed_gene_depth_ratio	repeat_group_id	raw_alignments	confident_alignments	mapq0_alignments	confident_alignment_fraction	low_or_unavailable_mapq_fraction	mapq0_alignment_fraction	min_mapq	min_confident_fraction	annotation
+MG1655	GDAJIP_00001	NODE_1_length_414104_cov_19.619718	542	1084	+	CDS	543	55	58	57	0.9649	1.0175	0.9483	1.0000	estimated	0.9649	NA	156	156	0	1.0000	0.0000	0.0000	20	0.8	Bifunctional adenosylcobalamin biosynthesis protein
 ```
 
 ## ccne-matrix
