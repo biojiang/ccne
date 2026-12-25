@@ -1,0 +1,4 @@
+coverage	coverage-runtime-linux-x86_64.tar.gz	computeGCBias
+bakta	bakta-runtime-1.11.4-linux-x86_64.tar.gz	bakta
+mob-suite	mob-suite-runtime-3.1.9-linux-x86_64.tar.gz	mob_recon
+panaroo	panaroo-runtime-1.8.1-linux-x86_64.tar.gz	panaroo

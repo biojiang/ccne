@@ -1,0 +1,39 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use File::Spec;
+use Cwd qw(abs_path);
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
+
+my ($input, $output, $help);
+my $cpus = 1;
+my $usage = <<'HELP';
+Usage: ccne-matrix --in RESULTS_DIR [--out NEW_DIR] [--cpus 4]
+Build an orthogroup copy-number matrix for completed CCNE samples from
+the same bacterial species, using Panaroo and the existing gene-depth reports.
+Default output: RESULTS_DIR/_summary/orthogroup_matrix
+HELP
+GetOptions('in=s' => \$input, 'out=s' => \$output, 'cpus=i' => \$cpus,
+    'help' => \$help) or die $usage;
+if ($help) { print $usage; exit 0 }
+die $usage unless defined($input) && $cpus > 0 && !@ARGV;
+$input = abs_path($input);
+die "Batch results directory not found\n" unless defined($input) && -d $input;
+$output //= "$input/_summary/orthogroup_matrix";
+
+my $panaroo;
+my $bundled = File::Spec->catdir($FindBin::RealBin, '..', 'binaries', $^O, 'panaroo', 'bin');
+for my $dir ($bundled, File::Spec->path) {
+    my $path = File::Spec->catfile($dir, 'panaroo');
+    if (-f $path && -x _) {
+        $panaroo = abs_path($path);
+        last;
+    }
+}
+die "Missing Panaroo executable (see README.md)\n" unless $panaroo;
+my $matrix = build_orthogroup_matrix(input_dir => $input, output_dir => $output,
+    panaroo => $panaroo, threads => $cpus);
+print "Orthogroup matrix: $matrix\n";

@@ -1,9 +1,36 @@
 # ccne: Carbapenemase-encoding gene Copy Number Estimator
+[Offline documentation](docs/index.html) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Download example reports](docs/examples/ecoli-reports.zip)
+
+## Documentation and distribution
+
+The full repository contains the original `ccne-fast` and `ccne-acc` utilities. The compact Linux x86_64 distribution provides `ccne-genome` and `ccne-matrix` with separately installed runtimes. See the [installation guide](INSTALL.md) for package selection and checksums.
+
+For a first look at the output, download the [example archive](docs/examples/ecoli-reports.zip), extract it and open `ecoli-reports/_summary/sample_summary.html`. The archive includes 14 HTML reports, their TSV counterparts and the original Panaroo statistics. The [user guide](GUIDE.md) explains the sample reports and the matrix using two example rows.
+
 # Introduction
 **C**arbapenemase-encoding gene **C**opy **N**umber **E**stimator (ccne) is a tool to estimate the copy number of AMR genes. It uses housekeeping gene as the reference and compares the count of reads that mapped to AMR genes with the count of reads that mapped to the reference gene. 
 # Citation
 Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
 # Quick start
+
+## Add CCNE to PATH
+
+From the CCNE installation directory, add its \`bin/\` directory to the front of your Bash search path. For example, if CCNE is installed at \`/data/codex/ccne\`, the first command adds \`/data/codex/ccne/bin\` for the current terminal.
+
+\`\`\`bash
+export PATH="$PWD/bin:$PATH"
+command -v ccne-genome
+command -v ccne-matrix
+\`\`\`
+
+Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
+
+\`\`\`bash
+printf '\nexport PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
+\`\`\`
+
+You can now invoke CCNE by name from any directory. Relative input and output paths still depend on the working directory or the manifest location, as described below.
+
 ## ccne-fast
 ```
 $ ccne-fast --amr KPC-2 --sp Kpn --in File.list --out result.txt --cpus 4
@@ -56,7 +83,9 @@ $ cd $HOME
 
 $ git clone https://github.com/biojiang/ccne.git
 
-$ $HOME/ccne/bin/ccne --help
+$ cd "$HOME/ccne"
+$ export PATH="$PWD/bin:$PATH"
+$ ccne-genome --help
 ```
 ## Check installation
 Check the ccne version:
@@ -474,3 +503,429 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 * Jiang Jianping
 * Institute of Antibiotics, Huashan hospital, Fudan University
 * jiangjianping@fudan.edu.cn
+
+## Batch assembly and genome annotation
+
+`ccne-genome` uses SPAdes for paired-end isolate assembly and Bakta for
+gene prediction and functional annotation by default. It then estimates gene
+copy numbers using GC-corrected read depth, extending the ccne-acc method
+to the predicted gene intervals. Select
+`--annotator prodigal` for fast coding-sequence prediction without an
+annotation database.
+
+On Linux x86_64, CCNE searches the executables in `binaries/linux/` first.
+Bakta 1.11.4 and its Python runtime and helper executables are installed under
+`binaries/linux/bakta/`. SPAdes 4.2.0 and Prodigal 2.6.3 are also bundled.
+A compatible Linux runtime and Perl are required; no Conda activation is
+needed. SPAdes uses the bundled Python when available.
+
+For a modular Linux x86_64 installation, see the
+[installation guide](INSTALL.md). The core archive and each runtime
+are separate, and databases are configured outside the release archives.
+
+### Bakta runtime and database
+
+The Bakta runtime is distributed separately as
+`binaries/linux/bakta-runtime-1.11.4-linux-x86_64.tar.gz` because of its size.
+To install that archive on another Linux x86_64 machine, from the CCNE root:
+
+```sh
+mkdir binaries/linux/bakta
+tar -xzf binaries/linux/bakta-runtime-1.11.4-linux-x86_64.tar.gz -C binaries/linux/bakta
+binaries/linux/bakta/bin/python binaries/linux/bakta/bin/conda-unpack
+```
+
+Run the relocation command only once after unpacking at the final path.
+See `binaries/linux/README.md` for the reproducible package specification.
+The prebuilt runtime contains Perl too; if system Perl is unavailable,
+use `binaries/linux/bakta/bin/perl "$(command -v ccne-genome)" --help` to run the
+Perl entry point directly.
+
+The Bakta 6.0 light database is kept separately at `db/bakta/db-light/`.
+Once installed, it is only read during analysis. To download and install
+the compatible light database via Bakta's official tool:
+
+```sh
+ccne-genome --download-db bakta
+```
+
+Pass `--db-root DIR` to install and use databases under a shared root.
+For an existing Bakta database, use `--bakta-db PATH` or set `BAKTA_DB`.
+The runtime and database schema must be compatible.
+
+### Copy number analysis runtime
+
+The GC-correction and BAM tools are packaged at `binaries/linux/coverage/`
+(deepTools 3.5.6 and samtools 1.21), alongside the existing bundled HTStream,
+BWA, BEDTools and faToTwoBit executables. To unpack the separate runtime
+archive on a new Linux x86_64 installation:
+
+```sh
+mkdir binaries/linux/coverage
+tar -xzf binaries/linux/coverage-runtime-linux-x86_64.tar.gz -C binaries/linux/coverage
+binaries/linux/coverage/bin/python binaries/linux/coverage/bin/conda-unpack
+```
+
+Run the relocation step once, as with the Bakta runtime.
+
+### Run the workflow
+
+A tab-separated manifest without a header has one sample per line: ID, R1,
+R2, and optionally an existing uncompressed assembly FASTA. Relative paths
+are resolved from the manifest directory.
+
+```sh
+printf 'example\treads_1.fq.gz\treads_2.fq.gz\n' > samples.tsv
+ccne-genome --in samples.tsv --check-input
+ccne-genome --in samples.tsv --out results --cpus 4
+ccne-genome --in samples.tsv --out fast-results --cpus 4 --annotator prodigal
+ccne-genome --in samples.tsv --out annotation-results --cpus 4 --annotation-only
+ccne-genome --in samples.tsv --out plotted-results --cpus 4 --plot-mapping
+```
+
+Each completed sample directory contains assembly.fasta, genes.gff,
+genes.fna and proteins.faa. Bakta retains its full GFF3, feature nucleotide
+FASTA, protein FASTA, annotation TSV, and JSON in the sample's `bakta/`
+directory. The standard output files are copies of its GFF3, FFN (including
+noncoding features), and FAA (CDS/sORF proteins). Contig identifiers are
+preserved for downstream analyses. The SPAdes output directory and assembly
+log are retained for samples assembled by CCNE. Supply a new output
+directory for a new run, or use `--resume` to continue a checkpointed run.
+
+A tool failure leaves the partial files in a hidden directory for inspection,
+continues with the remaining samples, and produces a nonzero batch exit status.
+
+### Restarting and reusing intermediate results
+
+Repeat the original command with `--resume` after an interruption or a sample
+failure. For example:
+
+```sh
+ccne-genome --in samples.tsv --out results --cpus 4 --predict-origin --plot-mapping
+ccne-genome --in samples.tsv --out results --cpus 8 --predict-origin --plot-mapping --resume
+```
+
+A resumable batch records its analysis configuration in
+`results/_ccne/run.json`. Resume uses the same ordered sample identifiers,
+analysis options, bundled tools and database version/status markers. CPU
+thread count may change. Correcting a sample's reads or supplied assembly
+is supported: input file SHA-256 signatures are calculated on each
+invocation, and changed inputs invalidate dependent stages.
+
+Checkpoints are created after the following stages complete:
+
+1. Paired-read QC using HTStream (skipped when a supplied assembly is used with
+   `--annotation-only`).
+2. Assembly and gene prediction/annotation.
+3. Optional sequence-origin prediction.
+4. Combined reference preparation.
+5. BWA mapping and BAM indexing.
+6. GC-bias correction.
+7. Copy-number report and optional mapping plots.
+8. Batch summary and optional orthogroup matrix.
+
+Assembly and annotation each have individual checkpoints, as do reference
+preparation and read QC. A completed sample is skipped when its inputs and
+all checkpointed outputs pass verification. Within an incomplete sample,
+the program validates required output files by SHA-256 and reuses valid
+stages. A missing or changed output causes its stage to run again; dependent
+stages reuse valid results when their dependency signatures match.
+
+Working samples use a hidden `.<sample_id>-ccne-work/` directory within the
+batch, with completion markers and attempt directories in
+`.ccne-checkpoints/`. Each attempt has its own output directory. A stage
+completion marker is written only after its outputs are successfully
+published. Completed samples are published under the usual sample ID.
+Replaced stage files, previous batch summaries and earlier matrices are
+preserved in retired directories. A batch-level lock prevents two CCNE
+processes from updating the same batch simultaneously.
+
+Use a new output directory for batches created before read QC was moved
+ahead of assembly, since they may have been assembled using raw reads.
+Existing assemblies may be supplied in the optional fourth column of a new
+input manifest.
+
+### Offline HTML reports
+
+Each final CCNE TSV report has a matching standalone HTML file in the same
+directory. Open it in a browser with JavaScript enabled to search all columns,
+sort by a column header and browse pages. The data are embedded and no web
+server is needed. The optional mapping plot index links to its local SVG files.
+The copy-number and status matrix pages also include an interactive status
+heatmap. The default filter shows groups with differing sample statuses.
+Hover or focus a cell for details, or select it to locate the source table
+cell. Gray indicates no detection and hatching indicates an unresolved result.
+The heatmap matches samples by header and groups by ID.
+
+Each matrix report embeds the original Panaroo statistics when available. Expand **Panaroo summary statistics** below the title to view them.
+
+The report interface is in English. CCNE-genome creates reports when each sample and the batch summary finish. CCNE-matrix creates reports when the matrix finishes. CCNE-fast and CCNE-acc produce their original output files.
+The original TSV files remain the input for downstream tools. Resume regenerates
+HTML from the verified tables.
+
+### Batch result summary
+
+After all samples in the manifest finish, CCNE writes a cross-sample report
+directory automatically:
+
+```text
+results/
+  <sample_id>/
+  _summary/
+    sample_summary.tsv
+    gene_copy_number.tsv
+    repeat_gene_groups.tsv
+    contig_origin.tsv       # With --predict-origin
+    gene_origin.tsv         # With --predict-origin
+    gene_features.tsv      # With --annotation-only instead of copy number reports
+```
+
+`sample_summary.tsv` records one row per input sample in manifest order,
+including completed and failed samples, the relative result directory,
+assembly method and size, contig count, N50, predicted feature count,
+reference depth, independent and unresolved gene estimates, repeat group
+counts, optional contig-origin counts, and any failure reason.
+
+The long tables retain the complete per-sample report columns. A gene is
+identified by `sample_id + gene_id`, and a repeat group by
+`sample_id + repeat_group_id`. Group estimates are reported once per group
+in the separate group table. Values such as NA and QC statuses are preserved.
+A failed sample's partial outputs are retained in its hidden task directory;
+only completed samples contribute result rows. Metrics for failed or
+unrequested analysis stages are NA. An empty result table still has its
+header, including if all samples fail.
+
+With `--annotation-only`, the summary contains the gene-feature long table
+instead of the two copy-number tables. With `--predict-origin`, both origin
+tables are included. The summary folder is published only after the input
+report headers, sample IDs and sample-local identifier sets have been checked.
+
+### Cross-sample orthogroup copy-number matrix
+
+For batches of isolates of the **same bacterial species**, CCNE can run
+Panaroo 1.8.1 on the existing CDS annotations to infer pangenome gene
+clusters (orthogroups) using sequence similarity and genomic context.
+
+For a new batch:
+
+```sh
+ccne-genome --in samples.tsv --out results --cpus 4 --orthogroup-matrix
+```
+
+For an existing completed CCNE batch, run the matrix step independently:
+
+```sh
+ccne-matrix --in results --cpus 4
+# Optional alternative destination:
+ccne-matrix --in results --out matrix-results --cpus 4
+```
+
+The default destination is `results/_summary/orthogroup_matrix/`. This
+step requires copy-number reports and at least two completed samples with
+CDS annotations. CCNE normalizes sample and CDS identifiers in GFF3 inputs
+for Panaroo while retaining their original coordinates and the ID mapping.
+The analysis uses Panaroo's sensitive cleaning mode, removes invalid CDS
+annotations, and disables gene refinding so every assigned member has an
+existing CCNE copy-number measurement. Panaroo's default paralog splitting
+is retained. Non-CDS features and CDS that Panaroo cannot assign are
+listed in the output rather than assigned to a numerical orthogroup matrix.
+
+Important outputs:
+
+| File | Contents |
+|---|---|
+| `orthogroup_copy_number_matrix.tsv` | Panaroo orthogroups as rows, input samples as columns |
+| `orthogroup_status_matrix.tsv` | Quantification or detection status for each matrix cell |
+| `orthogroup_members.tsv` | Assigned CDS, original sample/gene identifiers, Panaroo identifiers and gene-level measurements |
+| `orthogroup_summary.tsv` | Number of assigned CDS and samples per orthogroup |
+| `unassigned_genes.tsv` | Non-CDS features or CDS omitted by Panaroo |
+| `panaroo_samples.tsv` | Sample identifier mapping and CDS assignment counts |
+
+The copy-number matrix begins with the orthogroup ID, representative
+annotation, number of samples with an assigned CDS, number of assigned CDS,
+mean CDS count per present sample, and minimum, maximum and mean member CDS
+lengths in base pairs. Metadata are calculated from the original GFF features
+assigned by Panaroo. The most frequent informative description is used
+(lexical order breaks ties); hypothetical protein is retained when no more
+specific description exists. Unannotated groups are marked NA.
+`orthogroup_members.tsv` retains the original annotation and length per member.
+The status matrix contains only the group ID and sample columns. Join by
+orthogroup ID and sample header. A sample name matching a reserved column is
+prefixed with `sample:` in both matrices.
+
+The original Panaroo output and normalized GFF3 files are retained for
+reproducibility. In each sample, the numerical orthogroup estimate is the
+sum of its independent gene estimates and any fully contained numerical
+repeat-group estimates, each counted once. If a repeat group spans more
+than one orthogroup or includes an unassigned member, the affected matrix
+cells are NA with `unresolved_repeat_group` status. Gene estimates withheld
+by CCNE and members flagged by Panaroo produce `unresolved_gene` cells.
+
+A numerical zero indicates no Panaroo-assigned CDS was detected for that
+orthogroup in a processed sample, and the status is `not_detected`.
+`sample_failed`, `no_cds`, and `no_panaroo_assignments` cells are NA.
+These distinctions preserve uncertainty from assembly, annotation and
+read mapping. The method targets protein-coding pangenome orthogroups
+among bacterial isolates; evaluation on real reference data is required.
+
+See [Panaroo documentation](https://github.com/gtonkinhill/panaroo) and
+`binaries/linux/README.md` for tool and runtime setup.
+
+### Genome-wide copy number report
+
+The workflow follows ccne-acc's HTStream paired-read preprocessing:
+`hts_SuperDeduper`, `hts_AdapterTrimmer`, `hts_SeqScreener`, and
+`hts_PolyATTrim`. SPAdes and BWA use the same cleaned paired FASTQ files
+(`coverage/clean_R1.fastq.gz` and `coverage/clean_R2.fastq.gz`).
+The individual QC logs are retained in `coverage/`. Supplied assemblies
+are used directly, and reads are still cleaned for copy-number analysis.
+The workflow aligns cleaned reads with BWA to a combined reference, and uses deepTools to correct GC bias before counting
+coverage with BEDTools. Contigs in the reference are separated by 300 Ns;
+contig ends and the padding are excluded from GC model fitting. The median
+reference depth is calculated across all original assembly bases, including
+zero-depth bases, and excludes the artificial padding. For each predicted
+CDS, tRNA, rRNA, tmRNA, ncRNA or pseudogene feature, the median is calculated
+over its GFF interval (including zero-depth positions).
+
+Each sample's `gene_copy_number.tsv` contains:
+
+- `annotation`: the feature's GFF3 `product` description, with `Name` as a
+  fallback. Features without a description are marked NA. The batch table
+  includes the same column and can backfill it from GFF3 for older reports.
+
+- `gene_median_depth`, `contig_median_depth`, `reference_median_depth`:
+  GC-corrected median depths at three coordinate scales.
+- `copy_number_estimate`: independently supported gene median divided by
+  the whole-assembly median. Unresolved estimates are recorded as NA.
+  `observed_gene_depth_ratio` retains the measured ratio for inspection.
+- `contig_copy_number_estimate`: contig median divided by the whole-assembly
+  median; a contig-level abundance estimate shared by genes on that contig.
+- `gene_to_contig_depth_ratio`: gene median divided by its contig median.
+- `covered_fraction` and `status`: fraction of the gene interval with
+  positive corrected coverage and QC status. A zero denominator produces
+  NA. Numeric estimates are ratios and can be fractional.
+
+Primary mapped alignments are used for depth. Independent gene estimates
+are subject to the mapping-quality and repeat-group checks described below.
+The `coverage/` directory retains QC logs, the GC frequency file,
+corrected BAM, depth bedgraph, and the original-to-combined coordinate table.
+
+### Repeat groups and mapping-quality checks
+
+CCNE groups annotated features with identical nucleotide sequences,
+including reverse complements, and assigns them a sample-local
+`repeat_group_id`. An individual estimate is withheld for members of an
+exact repeat group. The separate `repeat_gene_groups.tsv` reports one row
+per group, including its number of annotated members and exact sequence
+occurrences. To estimate the group total, corrected depth profiles are
+aligned in a common sequence orientation, summed at corresponding bases
+and then summarized by their median. The group median is divided by the
+same whole-assembly median used for single-locus estimates. Groups with
+overlapping annotated intervals or extra exact sequence occurrences
+elsewhere in the assembly have an NA group estimate.
+
+CCNE also counts the primary alignment records overlapping each annotated
+gene before GC correction and reports:
+
+- `raw_alignments`, `confident_alignments`, `mapq0_alignments`.
+- `confident_alignment_fraction`, `low_or_unavailable_mapq_fraction`, and
+  `mapq0_alignment_fraction` among its raw alignment records.
+- `status` and `observed_gene_depth_ratio` so the underlying measurements
+  remain available when an independent estimate is withheld.
+
+The confidence criteria are configurable:
+
+```sh
+ccne-genome --in samples.tsv --out results --cpus 4 --min-mapq 20 --min-confident-fraction 0.8
+```
+
+The defaults use MAPQ 20 and require at least 80% of overlapping primary
+alignment records to have an available mapping quality at or above that
+threshold. These are operational QC thresholds. MAPQ is evidence of
+mapping confidence, and a low score can have causes beyond repeated
+sequence. Low-confidence features receive an NA independent estimate.
+Zero coverage, ambiguous reference bases and zero reference depth are
+also reported as separate statuses.
+
+The group estimate describes summed depth assigned to exact annotated
+sequence matches. Sequence similarity outside those exact groups and
+alignment ambiguity between groups can still affect the measurement.
+Near-identical repeats are flagged through their mapping-quality evidence.
+Group-level estimates can be fractional and their accuracy requires
+validation with reference data.
+
+### Optional read-mapping depth plots
+
+The `--plot-mapping` switch is off by default. When enabled, CCNE writes an
+individual SVG file for every reported gene feature and for every assembly
+contig. No extra plotting software is needed.
+
+```text
+results/<sample_id>/
+  gene_copy_number.tsv
+  mapping_plots/
+    index.tsv
+    genes/<number>_<gene_id>.svg
+    contigs/<number>_<contig_id>.svg
+  coverage/raw_depth.bedgraph
+  coverage/corrected_depth.bedgraph
+```
+
+Each graphic displays the primary-read mapping depth before GC correction
+and the corrected mapping depth on the same vertical scale, with positions
+in the original contig's coordinates. Dashed lines on the corrected panel
+indicate the whole-assembly and contig medians. Each gene graphic spans the
+entire contig that contains the gene. Red rectangles on both depth panels
+mark the gene's exact interval and the mapping depth within that interval.
+The subtitle shows its median depth, copy number estimate, and QC status;
+when applicable, it also shows the repeat group identifier. The plot index
+maps the original IDs and coordinates to individual files.
+
+Short intervals are displayed at single-base resolution. Long intervals
+are binned to at most 900 display bins: the line is the length-weighted
+mean depth and the shaded envelope represents each bin's minimum and
+maximum. Both exact depth bedGraph files are available for further inspection
+using the combined-reference coordinate table. Coverage plots provide
+supporting evidence for depth estimates; ambiguous read placement can
+still affect estimates at repeated sequences.
+
+When the switch is off, CCNE skips the raw depth export and all SVG
+generation. The gene copy-number calculation uses the same method.
+
+### Optional contig and gene sequence-origin prediction
+
+Use `--predict-origin` to run MOB-suite 3.1.9 MOB-recon on the original
+assembly. This step is optional because MOB-suite has a separate runtime
+and database. The bundled executable is looked up in
+`binaries/linux/mob-suite/bin/mob_recon`. A fully initialized database
+must be available in `db/mob-suite/`, or set its path explicitly with
+`--origin-db PATH`. If the database is absent or incomplete, CCNE stops
+before starting the requested analysis.
+
+```sh
+ccne-genome --in samples.tsv --out origin-results --cpus 4 --predict-origin
+```
+
+To perform origin prediction along with assembly and annotation only,
+add `--annotation-only`. Output per sample:
+
+- `contig_origin.tsv`: one row for every contig with length, predicted origin,
+  raw MOB-recon molecule type, prediction status and filtering reason.
+- `gene_origin.tsv`: one row for every reported gene feature with ID, assembly
+  contig, coordinates and its contig's predicted origin.
+- `mob_recon/contig_report.txt`: original MOB-recon report.
+
+With `--predict-origin`, the sample and batch `gene_copy_number.tsv` reports
+also include a `predicted_origin` column inherited from each feature's contig.
+The output origin categories are `plasmid_predicted`, `chromosome_candidate`
+and `unknown`. MOB-recon initializes non-plasmid assignments as chromosome;
+CCNE treats these calls as chromosome candidates. Contigs shorter than
+MOB-recon's 1000 bp classification setting, filtered contigs, and contigs
+without a report entry are marked unknown. A contig-derived gene label is
+a source prediction, and an assembly may contain fragmented or ambiguous
+replicons.
+
+Setup information for the runtime and database is in
+`binaries/linux/README.md`. See the official
+[MOB-suite repository](https://github.com/phac-nml/mob-suite) for database
+and tool documentation.

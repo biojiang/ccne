@@ -1,0 +1,388 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use File::Basename qw(dirname basename);
+use File::Spec;
+use File::Path qw(make_path);
+use File::Copy qw(copy);
+use Cwd qw(abs_path);
+use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use CCNE::HtmlReport qw(write_html_reports);
+use CCNE::GenomeDepth qw(prepare_reads estimate_copy_numbers gene_copy_number_columns);
+use CCNE::SequenceOrigin qw(predict_sequence_origin);
+use CCNE::Databases qw(database_path check_mob_database download_database);
+use CCNE::BatchSummary qw(write_batch_summary);
+use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix matrix_metadata_columns);
+use CCNE::Resume qw(signature file_signature read_state write_state open_run run_stage
+    completed_sample mark_complete files_token archive_path);
+
+my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db, $orthogroup_matrix, $resume);
+my ($download_db, $db_root);
+my $cpus = 1;
+my $min_mapq = 20;
+my $min_confident_fraction = 0.8;
+my $annotator = 'bakta';
+my $usage = <<'HELP';
+Usage: ccne-genome --in samples.tsv [--check-input | --out DIR] [--resume] [--cpus 4]
+                   [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
+                   [--min-mapq 20] [--min-confident-fraction 0.8]
+                   [--predict-origin] [--origin-db PATH] [--orthogroup-matrix] [--db-root DIR]
+       ccne-genome --download-db bakta|mob-suite [--db-root DIR]
+Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
+Paths are relative to the manifest. Assembly input is uncompressed FASTA.
+Quality-controls paired reads with HTStream before SPAdes and mapping.
+Uses the bundled SPAdes and annotation tools if available, then searches PATH.
+Bakta is the default annotator; --annotator prodigal selects the fast CDS-only mode.
+Bakta requires a compatible database (--bakta-db, BAKTA_DB or db/bakta/db-light).
+Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
+Bakta mode also retains its full annotation output in bakta/.
+CCNE estimates copy numbers using GC-corrected read depth and reports exact repeat groups.
+A gene requires the configured fraction of confident primary alignments for
+independent estimation (default MAPQ >= 20 and confident fraction >= 0.8).
+Use --annotation-only to stop after assembly and annotation.
+Use --plot-mapping to write one full-contig SVG per contig and one per gene
+with its interval highlighted (default off).
+Use --predict-origin for optional MOB-recon contig and gene origin predictions.
+Batch-level TSV reports are written to _summary/ after all samples finish.
+Use --orthogroup-matrix to infer CDS orthogroups between isolates of the
+same bacterial species with Panaroo and create a copy-number matrix.
+Use --download-db to install and initialize the selected database without a sample manifest.
+Use --db-root to choose a shared database root (default: db/ under CCNE).
+Use --resume to continue an existing checkpointed batch.
+Existing output directories are protected without --resume.
+HELP
+GetOptions('download-db=s' => \$download_db, 'db-root=s' => \$db_root, 'in=s' => \$input, 'out=s' => \$out, 'cpus=i' => \$cpus,
+    'annotator=s' => \$annotator, 'bakta-db=s' => \$bakta_db,
+    'min-mapq=i' => \$min_mapq, 'min-confident-fraction=f' => \$min_confident_fraction,
+    'predict-origin' => \$predict_origin, 'origin-db=s' => \$origin_db,
+    'orthogroup-matrix' => \$orthogroup_matrix, 'resume' => \$resume,
+    'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'help' => \$help) or die $usage;
+if ($help) { print $usage; exit 0 }
+die "--db-root requires a directory path\n" if defined($db_root) && !length($db_root);
+$db_root //= File::Spec->catdir(dirname($FindBin::RealBin), 'db');
+if (defined $download_db) {
+    die "Use --download-db with --db-root and without analysis options.\n"
+        if @ARGV || defined($input) || defined($out) || $check || $resume || $annotation_only
+            || $plot_mapping || $predict_origin || $orthogroup_matrix || defined($bakta_db)
+            || defined($origin_db) || $cpus != 1 || $annotator ne 'bakta'
+            || $min_mapq != 20 || $min_confident_fraction != 0.8;
+    my ($path, $installed) = download_database(name => $download_db, root => $db_root,
+        resolve => \&executable, run => \&run_tool);
+    print $installed ? "Database installed: $path\n" : "Database already available: $path\n";
+    exit 0;
+}
+die $usage unless $input && ($check || $out) && $cpus > 0 && !@ARGV;
+die "--min-mapq must be from 1 to 254\n" unless $min_mapq >= 1 && $min_mapq <= 254;
+die "--min-confident-fraction must be greater than 0 and at most 1\n"
+    unless $min_confident_fraction > 0 && $min_confident_fraction <= 1;
+die "Unknown annotator: $annotator (choose bakta or prodigal)\n"
+    unless $annotator eq 'bakta' || $annotator eq 'prodigal';
+die "--bakta-db requires --annotator bakta\n"
+    if defined $bakta_db && $annotator ne 'bakta';
+die "--plot-mapping requires copy number analysis; remove --annotation-only\n"
+    if $plot_mapping && $annotation_only;
+die "--origin-db requires --predict-origin\n" if defined $origin_db && !$predict_origin;
+die "--orthogroup-matrix requires copy number analysis; remove --annotation-only\n"
+    if $orthogroup_matrix && $annotation_only;
+
+open my $manifest, '<', $input or die "$input: $!\n";
+my $base = dirname(abs_path($input));
+my (@jobs, @errors, %seen);
+while (<$manifest>) {
+    s/\r?\n\z//;
+    next if /^\s*(?:#|$)/;
+    my ($id, @paths) = split /\t/, $_, -1;
+    unless ($id =~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/ && @paths >= 2 && @paths <= 3) {
+        push @errors, "Line $.: expected an ID, R1, R2 and optional assembly"; next;
+    }
+    push @errors, "Line $.: duplicate ID $id" if $seen{$id}++;
+    for my $path (@paths) {
+        $path = File::Spec->rel2abs($path, $base);
+        push @errors, "Line $.: missing, empty or unreadable file $path"
+            unless -f $path && -r _ && -s _;
+    }
+    push @errors, "Line $.: identical read paths" if $paths[0] eq $paths[1];
+    push @jobs, [$id, @paths];
+}
+close $manifest;
+die join("\n", @errors), "\n" if @errors;
+die "Empty manifest\n" unless @jobs;
+die "--orthogroup-matrix requires at least two input samples\n" if $orthogroup_matrix && @jobs < 2;
+if ($check) { print scalar(@jobs), " valid sample(s)\n"; exit 0 }
+
+sub executable {
+    my ($name, $component) = @_;
+    $component //= $name;
+    my $bundled = File::Spec->catdir($FindBin::RealBin, "..", "binaries", $^O);
+    for my $dir ($bundled, File::Spec->catdir($bundled, $component, "bin"), File::Spec->path) {
+        my $path = File::Spec->catfile($dir, $name);
+        return abs_path($path) if -f $path && -x _;
+    }
+    die "Missing executable: $name\n";
+}
+my $panaroo = executable('panaroo') if $orthogroup_matrix;
+my $annotation_tool = executable($annotator);
+if ($annotator eq 'bakta') {
+    $bakta_db //= $ENV{BAKTA_DB} // database_path($db_root, 'bakta');
+    die "Bakta database not found: $bakta_db (use --download-db bakta or --bakta-db PATH)\n"
+        unless -d $bakta_db && -r "$bakta_db/version.json";
+    $bakta_db = abs_path($bakta_db);
+}
+my $spades = executable('spades.py') if grep { @$_ == 3 } @jobs;
+# Record the tool consistently even when the manifest currently supplies
+# every assembly. Runs that lack SPAdes can still use supplied assemblies.
+$spades //= eval { executable('spades.py') };
+my %coverage_tools;
+if (!$annotation_only || (grep { @$_ == 3 } @jobs)) {
+    for my $name (qw(hts_SuperDeduper hts_AdapterTrimmer hts_SeqScreener hts_PolyATTrim)) {
+        $coverage_tools{$name} = executable($name);
+    }
+}
+unless ($annotation_only) {
+    for my $name (qw(bwa bedtools faToTwoBit)) {
+        $coverage_tools{$name} = executable($name);
+    }
+    my $coverage_bin = File::Spec->catdir($FindBin::RealBin, '..', 'binaries', $^O, 'coverage', 'bin');
+    for my $name (qw(samtools computeGCBias correctGCBias)) {
+        my $path = File::Spec->catfile($coverage_bin, $name);
+        $coverage_tools{$name} = -f $path && -x _ ? abs_path($path) : executable($name);
+    }
+}
+my $mob_recon;
+if ($predict_origin) {
+    my $path = File::Spec->catfile($FindBin::RealBin, '..', 'binaries', $^O,
+        'mob-suite', 'bin', 'mob_recon');
+    $mob_recon = -f $path && -x _ ? abs_path($path) : executable('mob_recon');
+    $origin_db //= database_path($db_root, 'mob-suite');
+    check_mob_database($origin_db);
+    $origin_db = abs_path($origin_db);
+}
+sub run_tool {
+    my (@cmd) = @_;
+    system { $cmd[0] } @cmd;
+    die "$cmd[0] failed (wait status $?)\n" if $? != 0;
+}
+
+# Scientific options and dependent executables/database identifiers are fixed
+# for one batch. Sample inputs may be corrected; their hashes determine
+# which checkpoints remain compatible. Thread count may change on resume.
+my %tool_paths = (%coverage_tools, annotation => $annotation_tool);
+$tool_paths{spades} = $spades if defined $spades;
+$tool_paths{mob_recon} = $mob_recon if defined $mob_recon;
+$tool_paths{panaroo} = $panaroo if defined $panaroo;
+my %tool_ids = map {
+    $_ => {path => $tool_paths{$_}, %{file_signature($tool_paths{$_})}}
+} keys %tool_paths;
+my %config = (
+    read_qc_mode => 'htstream_before_assembly_v1',
+    annotator => $annotator, annotation_only => $annotation_only ? 1 : 0,
+    predict_origin => $predict_origin ? 1 : 0, plot_mapping => $plot_mapping ? 1 : 0,
+    orthogroup_matrix => $orthogroup_matrix ? 1 : 0,
+    min_mapq => $min_mapq, min_confident_fraction => $min_confident_fraction,
+    tools => \%tool_ids,
+);
+$config{bakta_db} = {path => $bakta_db, version => file_signature("$bakta_db/version.json")}
+    if defined $bakta_db;
+$config{origin_db} = {path => $origin_db, status => file_signature("$origin_db/status.txt")}
+    if defined $origin_db;
+my ($run_lock, $config_id) = open_run($out, $resume, \%config, [map { $_->[0] } @jobs]);
+$out = abs_path($out);
+
+my $copy_number_header = join("\t", gene_copy_number_columns($predict_origin));
+my (%input_hashes, @sample_runs);
+my $failed = 0;
+for my $job (@jobs) {
+    my ($id, $r1, $r2, $provided) = @$job;
+    my $started = time;
+    my $work = "$out/.$id-ccne-work";
+    my $final = "$out/$id";
+    my $assembly_method = defined($provided) ? 'provided' : 'spades';
+    my ($state, $error);
+    my $success = eval {
+        my @read_hashes = map { $input_hashes{$_} //= file_signature($_) } ($r1, $r2);
+        my $reads_id = signature(@read_hashes);
+        my $assembly_input = defined($provided) ? ($input_hashes{$provided} //= file_signature($provided)) : $reads_id;
+        my $input_id = signature($reads_id, $assembly_method, $assembly_input);
+        write_state("$out/_ccne/inputs/$id.json", {reads => [$r1, $r2], read_fingerprints => \@read_hashes,
+            assembly => $provided, assembly_fingerprint => defined($provided) ? $assembly_input : undef,
+            input_id => $input_id});
+        if (-e $final || -l $final) {
+            die "Unexpected sample directory $final\n" unless -d $final && !-l $final
+                && -d "$final/.ccne-checkpoints";
+            $state = completed_sample($final, $input_id, $config_id);
+            if ($state && !$annotation_only) {
+                my $report = "$final/gene_copy_number.tsv";
+                open my $fh, '<', $report or die "$report: $!\n";
+                my $header = <$fh> // '';
+                close $fh or die "Read $report: $!\n";
+                chomp $header;
+                undef $state if $header ne $copy_number_header;
+            }
+            if ($state) {
+                print STDERR "[$id] Reuse completed sample\n";
+                write_html_reports($final);
+                write_html_reports("$final/mapping_plots") if $plot_mapping;
+            } else {
+                die "Both completed and working sample directories exist for $id\n" if -e $work || -l $work;
+                rename $final, $work or die "Reopen sample $id: $!\n";
+            }
+        }
+        unless ($state) {
+            die "Unexpected working sample path $work\n" if -l $work || (-e $work && !-d $work);
+            make_path($work);
+            my %stages;
+            my %common = (root => $work, sample => $id);
+            unless ($annotation_only && defined $provided) {
+                $stages{read_qc} = prepare_reads(sample => $id, sample_dir => $work,
+                    config_id => $config_id, reads_id => $reads_id, r1 => $r1, r2 => $r2,
+                    threads => $cpus, tools => \%coverage_tools, run => \&run_tool);
+            }
+            my @assembly_outputs = ('assembly.fasta');
+            push @assembly_outputs, 'spades' unless defined $provided;
+            my @assembly_checks = ('assembly.fasta');
+            push @assembly_checks, 'spades/contigs.fasta' unless defined $provided;
+            $stages{assembly} = run_stage(%common, name => 'assembly',
+                input_id => signature($config_id, 'assembly', $assembly_method,
+                    defined($provided) ? $assembly_input : $stages{read_qc}),
+                outputs => \@assembly_outputs, checks => \@assembly_checks,
+                optional_outputs => defined($provided) ? ['spades'] : [],
+                action => sub {
+                    my ($attempt) = @_;
+                    my $assembly = "$attempt/assembly.fasta";
+                    if (defined $provided) {
+                        copy($provided, $assembly) or die "Copy assembly: $!\n";
+                    } else {
+                        my $spades_dir = "$attempt/spades";
+                        run_tool($spades, '--isolate', '-1', "$work/coverage/clean_R1.fastq.gz",
+                            '-2', "$work/coverage/clean_R2.fastq.gz",
+                            '-t', $cpus, '-o', $spades_dir);
+                        my $contigs = "$spades_dir/contigs.fasta";
+                        die "SPAdes did not produce contigs.fasta\n" unless -s $contigs;
+                        copy($contigs, $assembly) or die "Copy SPAdes contigs: $!\n";
+                    }
+                    die "Empty assembly\n" unless -s $assembly;
+                });
+            my $assembly = "$work/assembly.fasta";
+            my @annotation_outputs = qw(genes.gff genes.fna proteins.faa);
+            my @annotation_checks = @annotation_outputs;
+            if ($annotator eq 'bakta') {
+                push @annotation_outputs, 'bakta';
+                push @annotation_checks, qw(bakta/annotation.gff3 bakta/annotation.ffn
+                    bakta/annotation.faa bakta/annotation.tsv bakta/annotation.json);
+            }
+            $stages{annotation} = run_stage(%common, name => 'annotation',
+                input_id => signature($config_id, 'annotation', $stages{assembly}),
+                outputs => \@annotation_outputs, checks => \@annotation_checks,
+                action => sub {
+                    my ($attempt) = @_;
+                    if ($annotator eq 'bakta') {
+                        my $annotation_dir = "$attempt/bakta";
+                        local $ENV{PATH} = dirname($annotation_tool) . ':' . $ENV{PATH};
+                        local $ENV{PYTHONNOUSERSITE} = 1;
+                        local $ENV{PYTHONHOME};
+                        local $ENV{PYTHONPATH};
+                        delete @ENV{qw(PYTHONHOME PYTHONPATH)};
+                        run_tool($annotation_tool, '--db', $bakta_db, '--threads', $cpus,
+                            '--keep-contig-headers', '--skip-plot', '--output', $annotation_dir,
+                            '--prefix', 'annotation', $assembly);
+                        my %outputs = (gff3 => 'genes.gff', ffn => 'genes.fna', faa => 'proteins.faa');
+                        for my $extension (sort keys %outputs) {
+                            my $source = "$annotation_dir/annotation.$extension";
+                            die "Missing Bakta output: $source\n" unless -f $source;
+                            copy($source, "$attempt/$outputs{$extension}") or die "Copy $source: $!\n";
+                        }
+                    } else {
+                        run_tool($annotation_tool, '-q', '-i', $assembly, '-p', 'single', '-f', 'gff',
+                            '-o', "$attempt/genes.gff", '-d', "$attempt/genes.fna", '-a', "$attempt/proteins.faa");
+                    }
+                });
+            if ($predict_origin) {
+                $stages{origin} = run_stage(%common, name => 'origin',
+                    input_id => signature($config_id, 'origin', @stages{qw(assembly annotation)}),
+                    outputs => [qw(mob_recon contig_origin.tsv gene_origin.tsv)],
+                    checks => [qw(mob_recon/contig_report.txt contig_origin.tsv gene_origin.tsv)],
+                    action => sub {
+                        my ($attempt) = @_;
+                        predict_sequence_origin(sample => $id, sample_dir => $attempt, assembly => $assembly,
+                            gff => "$work/genes.gff", mob_recon => $mob_recon, database => $origin_db,
+                            threads => $cpus, run => \&run_tool);
+                    });
+            }
+            unless ($annotation_only) {
+                my $coverage = estimate_copy_numbers(sample => $id, sample_dir => $work,
+                    assembly => $assembly, gff => "$work/genes.gff", config_id => $config_id,
+                    assembly_token => $stages{assembly}, annotation_token => $stages{annotation},
+                    read_qc_token => $stages{read_qc}, origin_token => $stages{origin}, threads => $cpus,
+                    tools => \%coverage_tools, run => \&run_tool, plot_mapping => $plot_mapping,
+                    min_mapq => $min_mapq, min_confident_fraction => $min_confident_fraction);
+                @stages{keys %$coverage} = values %$coverage;
+            }
+            write_html_reports($work);
+            write_html_reports("$work/mapping_plots") if $plot_mapping;
+            $state = mark_complete($work, $input_id, $config_id, \%stages, time - $started);
+            rename $work, $final or die "Publish sample: $!\n";
+        }
+        1;
+    };
+    $error = $@;
+    my $status = $success ? 'completed' : 'failed';
+    if (!$success) {
+        warn "$id: $error (partial files: $work)\n";
+        ++$failed;
+    }
+    my $record = {
+        sample_id => $id, run_status => $status,
+        result_dir => $success ? $id : (-d $work ? basename($work) : -d $final ? $id : 'NA'),
+        assembly_method => $assembly_method,
+        elapsed_seconds => $success ? $state->{elapsed_seconds} : time - $started, error => $error,
+        completion_id => $success ? signature($state) : undef,
+    };
+    write_state("$out/_ccne/samples/$id.json", $record);
+    push @sample_runs, $record;
+}
+
+# Batch reports are replaced only when their source checkpoints or sample
+# statuses change. Preserve the previous reports before rebuilding them.
+my $batch_id = signature($config_id, \@sample_runs);
+my $summary = "$out/_summary";
+my @summary_files = ('sample_summary.tsv',
+    $annotation_only ? ('gene_features.tsv') : ('gene_copy_number.tsv', 'repeat_gene_groups.tsv'));
+push @summary_files, qw(contig_origin.tsv gene_origin.tsv) if $predict_origin;
+my $summary_state = eval { read_state("$out/_ccne/summary.json") };
+my $summary_token = -d $summary ? files_token($summary, \@summary_files) : undef;
+unless ($summary_state && ($summary_state->{batch_id} // '') eq $batch_id
+    && defined($summary_token) && ($summary_state->{files_id} // '') eq $summary_token) {
+    archive_path($summary, "$out/_ccne/retired", 'summary');
+    $summary = write_batch_summary(output_dir => $out, samples => \@sample_runs,
+        annotator => $annotator, copy_numbers => !$annotation_only, predict_origin => $predict_origin);
+    $summary_token = files_token($summary, \@summary_files);
+    write_state("$out/_ccne/summary.json", {batch_id => $batch_id, files_id => $summary_token});
+} else {
+    print STDERR "Reuse batch summary\n";
+    write_html_reports($summary);
+}
+print "Batch summary: $summary\n";
+if ($orthogroup_matrix) {
+    my $matrix = "$summary/orthogroup_matrix";
+    my @matrix_files = qw(orthogroup_copy_number_matrix.tsv orthogroup_status_matrix.tsv
+        orthogroup_members.tsv orthogroup_summary.tsv unassigned_genes.tsv panaroo_samples.tsv
+        panaroo/gene_presence_absence_roary.csv panaroo/gene_presence_absence.csv);
+    my $matrix_batch_id = signature($batch_id, [matrix_metadata_columns()]);
+    my $matrix_state = eval { read_state("$out/_ccne/orthogroup_matrix.json") };
+    my $matrix_token = -d $matrix ? files_token($matrix, \@matrix_files) : undef;
+    unless ($matrix_state && ($matrix_state->{batch_id} // '') eq $matrix_batch_id
+        && defined($matrix_token) && ($matrix_state->{files_id} // '') eq $matrix_token) {
+        archive_path($matrix, "$out/_ccne/retired", 'orthogroup-matrix');
+        $matrix = build_orthogroup_matrix(input_dir => $out, output_dir => $matrix,
+            panaroo => $panaroo, threads => $cpus);
+        $matrix_token = files_token($matrix, \@matrix_files);
+        write_state("$out/_ccne/orthogroup_matrix.json", {batch_id => $matrix_batch_id, files_id => $matrix_token});
+    } else {
+        print STDERR "Reuse orthogroup matrix\n";
+        write_html_reports($matrix);
+    }
+    print "Orthogroup matrix: $matrix\n";
+}
+exit($failed ? 1 : 0);
