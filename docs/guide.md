@@ -53,7 +53,7 @@ scripts/install-runtime.sh bakta "$release"
 scripts/install-runtime.sh panaroo "$release"
 ```
 
-To move an installation, reinstall the components at the new path. The [English installation guide](../INSTALL.en.md) lists versions, download links and offline configuration details.
+To move an installation, reinstall the components at the new path. The [English installation guide](../INSTALL.md) lists versions, download links and offline configuration details.
 
 ### 2.2 Add CCNE to PATH
 
@@ -83,7 +83,7 @@ The standalone installer reuses an initialized database. A failed installation l
 ccne-genome --download-db bakta --db-root /data/db/ccne
 ```
 
-For a shared installation, verify that `/data/db/ccne/bakta/db-light/version.json` exists. For an offline installation, copy the entire initialized directory and retain its internal paths. The [installation guide](../INSTALL.en.md) covers archive verification and database layouts.
+For a shared installation, verify that `/data/db/ccne/bakta/db-light/version.json` exists. For an offline installation, copy the entire initialized directory and retain its internal paths. The [installation guide](../INSTALL.md) covers archive verification and database layouts.
 
 ### 2.4 Check the four commands
 

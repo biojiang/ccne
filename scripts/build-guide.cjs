@@ -143,11 +143,11 @@ function chapters(file) {
     pages.unshift({title:'Quick start',route:routes[0],html:markdown(intro)});
     return pages;
 }
-const english = read('GUIDE.en.md');
-fs.writeFileSync(path.join(root, 'docs/guide.en.md'), english
+const english = read('GUIDE.md');
+fs.writeFileSync(path.join(root, 'docs/guide.md'), english
     .replaceAll('](docs/examples/', '](examples/')
-    .replaceAll('](INSTALL.en.md)', '](../INSTALL.en.md)'));
-const data = chapters('GUIDE.en.md');
+    .replaceAll('](INSTALL.md)', '](../INSTALL.md)'));
+const data = chapters('GUIDE.md');
 const template = read('docs/template.html');
 const html = template.replace('<!--CHAPTERS-->', () => JSON.stringify(data).replaceAll('<','\\u003c'));
 fs.writeFileSync(path.join(root,'docs/index.html'),html);

@@ -103,7 +103,7 @@ ccne-genome --in samples.tsv --check-input
 ccne-matrix --help
 ```
 
-The input check validates the manifest and file accessibility. The Prodigal mode uses the core and `coverage` without an external database. Assembly and CDS prediction alone require only the core. The matrix requires at least two isolates of the same species. See the [user guide](GUIDE.en.md) for output formats and restarting a batch.
+The input check validates the manifest and file accessibility. The Prodigal mode uses the core and `coverage` without an external database. Assembly and CDS prediction alone require only the core. The matrix requires at least two isolates of the same species. See the [user guide](GUIDE.md) for output formats and restarting a batch.
 
 Each final TSV report has a corresponding HTML file. Open it in a browser to search, sort and browse pages offline. The optional plot index links to SVG files in its directory.
 

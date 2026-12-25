@@ -63,7 +63,7 @@ sub download_database {
     }
 
     my $tool = eval { $args{resolve}->($name eq 'bakta' ? 'bakta_db' : 'mob_init', $name) };
-    die "$@Install the $name runtime as described in INSTALL.en.md.\n" unless defined $tool;
+    die "$@Install the $name runtime as described in INSTALL.md.\n" unless defined $tool;
     my $stage = abs_path(tempdir('.ccne-db-XXXXXX', DIR => $parent, CLEANUP => 1));
     my $staged = File::Spec->catdir($stage, basename($target));
     my @command = $name eq 'bakta'
@@ -82,7 +82,7 @@ sub download_database {
     my $error = $@;
     chdir $cwd or die "Restore working directory $cwd: $!\n";
     die "Database installation failed for $name: $error"
-        . "See INSTALL.en.md for official downloads and offline setup.\n" unless $ok;
+        . "See INSTALL.md for official downloads and offline setup.\n" unless $ok;
     check_downloaded_database($name, $staged);
     die "Database path appeared during setup: $target\n" if -e $target || -l $target;
     rename $staged, $target or die "Publish database $target: $!\n";

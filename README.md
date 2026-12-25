@@ -1,11 +1,11 @@
 # ccne: Carbapenemase-encoding gene Copy Number Estimator
-[Offline documentation](docs/index.html) · [User guide](GUIDE.en.md) · [Installation](INSTALL.en.md) · [Download example reports](docs/examples/ecoli-reports.zip)
+[Offline documentation](docs/index.html) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Download example reports](docs/examples/ecoli-reports.zip)
 
 ## Documentation and distribution
 
-The full repository contains the original `ccne-fast` and `ccne-acc` utilities. The compact Linux x86_64 distribution provides `ccne-genome` and `ccne-matrix` with separately installed runtimes. See the [installation guide](INSTALL.en.md) for package selection and checksums.
+The full repository contains the original `ccne-fast` and `ccne-acc` utilities. The compact Linux x86_64 distribution provides `ccne-genome` and `ccne-matrix` with separately installed runtimes. See the [installation guide](INSTALL.md) for package selection and checksums.
 
-For a first look at the output, download the [example archive](docs/examples/ecoli-reports.zip), extract it and open `ecoli-reports/_summary/sample_summary.html`. The archive includes 14 HTML reports, their TSV counterparts and the original Panaroo statistics. The [user guide](GUIDE.en.md) explains the sample reports and the matrix using two example rows.
+For a first look at the output, download the [example archive](docs/examples/ecoli-reports.zip), extract it and open `ecoli-reports/_summary/sample_summary.html`. The archive includes 14 HTML reports, their TSV counterparts and the original Panaroo statistics. The [user guide](GUIDE.md) explains the sample reports and the matrix using two example rows.
 
 # Introduction
 **C**arbapenemase-encoding gene **C**opy **N**umber **E**stimator (ccne) is a tool to estimate the copy number of AMR genes. It uses housekeeping gene as the reference and compares the count of reads that mapped to AMR genes with the count of reads that mapped to the reference gene. 
@@ -520,7 +520,7 @@ A compatible Linux runtime and Perl are required; no Conda activation is
 needed. SPAdes uses the bundled Python when available.
 
 For a modular Linux x86_64 installation, see the
-[installation guide](INSTALL.en.md). The core archive and each runtime
+[installation guide](INSTALL.md). The core archive and each runtime
 are separate, and databases are configured outside the release archives.
 
 ### Bakta runtime and database
