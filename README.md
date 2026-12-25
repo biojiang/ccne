@@ -36,19 +36,11 @@ Interactive HTML reports let users search, sort, and filter results offline. The
 
 ## Add CCNE to PATH
 
-From the CCNE installation directory, add its `bin/` directory to the front of your Bash search path. 
+From the CCNE installation directory, add its `ccne/bin/` directory to the front of your Bash search path. 
 
 ```bash
-export PATH="$PWD/bin:$PATH"
+export PATH="$PWD/ccne/bin:$PATH"
 ```
-
-Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
-
-```bash
-printf 'export PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
-```
-
-You can now invoke CCNE by name from any directory. Relative input and output paths still depend on the working directory or the manifest location, as described below.
 
 ## ccne-fast
 ```
