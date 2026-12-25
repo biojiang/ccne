@@ -1,16 +1,28 @@
 # ccne 2.0: genome-wide copy number estimation and orthogroup reports
 [Offline documentation](docs/index.html) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Download example reports](docs/examples/ecoli-reports.zip)
 
-## Documentation and distribution
 
-The full repository contains the original `ccne-fast` and `ccne-acc` utilities. The compact Linux x86_64 distribution provides `ccne-genome` and `ccne-matrix` with separately installed runtimes. See the [installation guide](INSTALL.md) for package selection and checksums.
+## What's new in CCNE 2.0
 
-For a first look at the output, download the [example archive](docs/examples/ecoli-reports.zip), extract it and open `ecoli-reports/_summary/sample_summary.html`. The archive includes 14 HTML reports, their TSV counterparts and the original Panaroo statistics. The [user guide](GUIDE.md) explains the sample reports and the matrix using two example rows.
+CCNE 2.0 extends copy-number estimation from selected genes to individual genes across a bacterial genome. It also lets users compare estimates across isolates of the same species. The original `ccne-fast` and `ccne-acc` commands remain available.
+
+- **Genome-wide estimates with `ccne-genome`.** Start with paired-end FASTQ files and optionally supply an existing assembly for each sample. CCNE performs read quality control, assembles reads with SPAdes when needed, and annotates genes with Bakta or predicts coding sequences with Prodigal. The resulting reports include gene coordinates, annotations, read depth, and copy-number estimates.
+- **Cross-sample comparisons with `ccne-matrix`.** Panaroo groups homologous genes across isolates. CCNE reports copy numbers and estimation status in separate matrices, alongside gene lengths, annotations, and group membership.
+- **Repeat groups and mapping confidence.** CCNE reports group-level estimates for identical gene sequences and flags genes whose copy numbers cannot be estimated independently. The status matrix distinguishes genes that were not detected (`0`) from those with unresolved estimates (`NA`).
+- **Interactive HTML reports.** Search, sort, and filter results offline. Select a heatmap cell to locate the corresponding table entry. Matrix reports also include Panaroo's `summary_statistics.txt` when available.
+- **Optional mapping plots and sequence-origin predictions.** Generate a plot for each gene showing read depth across its contig, with the gene interval highlighted in red. Optional origin reports show predicted chromosome or plasmid assignments for contigs and their genes.
+- **Input checks and interrupted runs.** Use `--check-input` to validate the sample list and check file accessibility. Use `--resume` to continue an interrupted batch and reuse completed steps after validation.
+
+See the [installation guide](INSTALL.md) and [user guide](GUIDE.md), or download the [example reports and TSV files](docs/examples/ecoli-reports.zip) to explore results from three *E. coli* K-12 isolates.
 
 # Introduction
 **C**arbapenemase-encoding gene **C**opy **N**umber **E**stimator (ccne) is a tool to estimate the copy number of AMR genes. It uses housekeeping gene as the reference and compares the count of reads that mapped to AMR genes with the count of reads that mapped to the reference gene. 
 # Citation
 Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
+        
+        
+        
+        
         
         
         
