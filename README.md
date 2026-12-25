@@ -107,9 +107,9 @@ $ ccne-matrix --in results --cpus 4
 
 $ cd results/_summary/orthogroup_matrix
 
-$ head -n 2 orthogroup_copy_number_matrix.tsv | cut -f1,3,9-11
-orthogroup_id  present_samples  MG1655  W3110   BW25113
-group_0        3                1.0000  1.1169  1.0938
+$ head -n 2 orthogroup_copy_number_matrix.tsv
+orthogroup_id	annotation	present_samples	annotated_cds	avg_cds_per_present_sample	min_cds_length_bp	max_cds_length_bp	avg_cds_length_bp	MG1655	W3110	BW25113
+group_0	inverse autotransporter adhesin YeeJ	3	3	1.00	7104	7104	7104.00	1.0000	1.1169	1.0938
 
 $ head -n 2 orthogroup_status_matrix.tsv
 orthogroup_id  MG1655     W3110      BW25113
