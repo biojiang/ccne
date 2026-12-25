@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -16,9 +16,6 @@ header{position:sticky;top:0;z-index:5;background:white;border-bottom:1px solid 
 .brand i{display:inline-grid;grid-template-columns:repeat(3,5px);gap:3px;height:25px;align-items:end}
 .brand b{background:var(--accent);height:100%;border-radius:2px}.brand b:first-child{height:50%}.brand b:last-child{height:72%}
 #sub{font-size:14px;color:var(--muted);border-left:1px solid var(--border);padding-left:20px}
-#lang{margin-left:auto;display:flex;gap:4px;background:#edf2f3;padding:4px;border-radius:8px}
-#lang a{font-size:14px;color:var(--muted);padding:3px 13px;border-radius:6px}
-#lang a[aria-current]{background:white;color:var(--accent);font-weight:650;box-shadow:0 1px 3px #10312e1a}
 aside{position:fixed;inset:68px auto 0 0;width:var(--nav);padding:28px 20px;background:#f7fafb;border-right:1px solid var(--border);overflow:auto}
 input{width:100%;font-size:14px;border:1px solid #c6d7dc;background:white;padding:9px 11px;border-radius:7px}
 nav h3{font-size:13px;margin:24px 12px 6px;color:var(--muted)}
@@ -48,29 +45,26 @@ footer{display:flex;justify-content:space-between;gap:12px;margin-top:42px;borde
 footer a{font-weight:600;max-width:49%}footer a:last-child{margin-left:auto;text-align:right}
 #menu{display:none;border:0;background:none;font-size:22px;padding:4px}
 @media(max-width:1070px){main{display:block}#toc{display:none}}
-@media(max-width:780px){header{padding:0 16px;gap:12px}#menu{display:block}#sub{display:none}aside{display:none;z-index:4;width:min(320px,90vw);box-shadow:12px 0 30px #142b3920}aside.open{display:block}main{margin:0;padding:25px 20px}#lang a{padding:3px 9px}h1{font-size:29px}h2{font-size:21px}pre{padding:18px 14px}}
+@media(max-width:780px){header{padding:0 16px;gap:12px}#menu{display:block}#sub{display:none}aside{display:none;z-index:4;width:min(320px,90vw);box-shadow:12px 0 30px #142b3920}aside.open{display:block}main{margin:0;padding:25px 20px}h1{font-size:29px}h2{font-size:21px}pre{padding:18px 14px}}
 @media print{header,aside,#toc,footer,pre button{display:none}main{margin:0;padding:0;display:block}pre{white-space:pre-wrap;color:var(--ink);background:white}pre code{min-width:0;padding:0}.wide{overflow:visible}}
 </style>
 </head>
 <body>
 <header>
 <button id="menu" aria-controls="sidebar" aria-expanded="false">☰</button>
-<a class="brand" href="#/zh/gettingstarted/quickstart"><i aria-hidden="true"><b></b><b></b><b></b></i>CCNE</a>
-<span id="sub"></span><div id="lang"><a lang="zh-CN">中文</a><a lang="en">English</a></div>
+<a class="brand" href="#/en/gettingstarted/quickstart"><i aria-hidden="true"><b></b><b></b><b></b></i>CCNE</a>
+<span id="sub"></span>
 </header>
 <aside id="sidebar"><input type="search" id="search"><nav></nav></aside>
 <main><article><div id="crumb"></div><h1></h1><div id="content"></div><footer></footer></article><div id="toc"></div></main>
 <script id="data" type="application/json"><!--CHAPTERS--></script>
 <script>
 const el = selector => document.querySelector(selector);
-const book = JSON.parse(el('#data').textContent);
-const ui = {
-  zh: {sub:'操作指南',menu:'章节目录',search:'搜索文档或参数',groups:['入门','命令与示例','报告与验证'],toc:'本页目录',copy:'复制',done:'已复制',fail:'请手动复制',empty:'没有匹配的章节'},
-  en: {sub:'User guide',menu:'Chapters',search:'Search docs or options',groups:['Getting started','Commands and examples','Reports and validation'],toc:'On this page',copy:'Copy',done:'Copied',fail:'Select text to copy',empty:'No matching chapters'}
-};
-let lang, pages, active, labels;
+const pages = JSON.parse(el('#data').textContent);
+const labels = {sub:'User guide',menu:'Chapters',search:'Search docs or options',groups:['Getting started','Commands and examples','Reports and validation'],toc:'On this page',copy:'Copy',done:'Copied',fail:'Select text to copy',empty:'No matching chapters'};
+let active;
 const search = el('#search'), nav = el('nav'), panel = el('aside');
-function href(index, language=lang) {return '#/'+language+'/'+book[language][index].route;}
+function href(index) {return '#/en/'+pages[index].route;}
 function link(title, url) {
   const a = document.createElement('a');
   a.href = url;
@@ -106,14 +100,10 @@ function navigation() {
 }
 function render() {
   const parts = location.hash.replace(/^#\//,'').split('/');
-  lang = parts[0] === 'en' ? 'en':'zh';
   if (parts[0]==='en'||parts[0]==='zh') parts.shift();
   const section = /^s\d+$/.test(parts.at(-1)) ? parts.pop() : '';
-  pages = book[lang];
-  labels = ui[lang];
   active = Math.max(0,pages.findIndex(p=>p.route===parts.join('/')));
   const page = pages[active];
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN':'en';
   document.title = page.title+' · CCNE';
   el('#sub').textContent = labels.sub;
   el('#menu').setAttribute('aria-label',labels.menu);
@@ -121,11 +111,6 @@ function render() {
   el('#crumb').textContent = labels.groups[active<3?0:active<6?1:2];
   el('h1').textContent = page.title;
   el('#content').innerHTML = page.html;
-  el('#lang').querySelectorAll('a').forEach((a,i) => {
-    const language = i ? 'en':'zh';
-    a.href = href(active,language)+(section?'/'+section:'');
-    if(language===lang) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
-  });
   search.placeholder = labels.search;
   search.setAttribute('aria-label',labels.search);
   search.value = '';
@@ -165,7 +150,7 @@ function render() {
   }
   if(section && el('#'+section)) el('#'+section).scrollIntoView(); else window.scrollTo(0,0);
 }
-for(const pages of Object.values(book)) for(const page of pages) {
+for(const page of pages) {
   const content = document.createElement('template');
   content.innerHTML = page.html;
   page.text = Array.from(content.content.children, node => node.textContent).join(' ');

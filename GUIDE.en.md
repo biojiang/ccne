@@ -1,7 +1,5 @@
 # CCNE User Guide and Three-Isolate Validation
 
-[中文](GUIDE.zh-CN.md)
-
 This guide covers the Linux x86_64 development branch `codex/genome-workflow`. The software checks used revision `ef564037`. Paths are relative to the CCNE root unless otherwise stated. The example server uses `/data/codex/ccne`.
 
 ## 1. Choose a command
@@ -67,7 +65,7 @@ The standalone installer reuses an initialized database. A failed installation l
 bin/ccne-genome --download-db bakta --db-root /data/db/ccne
 ```
 
-The example server has Bakta 1.11.4 and Light 6.0 under `db/bakta/db-light/`. Previous requests to Zenodo returned HTTP 403. An offline installation can use a complete database initialized elsewhere.
+For a shared installation, verify that `/data/db/ccne/bakta/db-light/version.json` exists. For an offline installation, copy the entire initialized directory and retain its internal paths. The [installation guide](INSTALL.en.md) covers archive verification and database layouts.
 
 ### 2.3 Check the four commands
 
@@ -78,7 +76,7 @@ bin/ccne-genome --help
 bin/ccne-matrix --help
 ```
 
-Help checks whether the command loads. On this server `ccne-acc` stops before reading any samples because Perl cannot load `Math::CDF`.
+Run the first two checks only in the full source checkout. A help page confirms that the program starts. It does not check the input files or verify the external database.
 
 ## 3. Legacy ccne-fast and ccne-acc
 
@@ -173,10 +171,11 @@ The annotation-only mode is incompatible with mapping plots and the matrix optio
 
 ### 5.1 Interface example
 
-The server's synthetic fixture tests assembly input, CDS prediction, reporting and resumption. Use a local fixture manifest on another machine.
+Use a local test manifest with a fourth column pointing to an existing uncompressed assembly for each sample. The example checks the annotation-only interface and the behavior of a second run. Create the parent directory and choose an unused output name.
 
 ```bash
-demo=validation/history/server-tmp/tmp.7VM8eCumPI/samples-reuse.tsv
+demo=tests/samples.tsv
+mkdir -p tmp
 out=tmp/guide-demo
 bin/ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal --cpus 2
 bin/ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal --cpus 2 --resume
@@ -189,6 +188,18 @@ Use a new output directory on the first run. Check `_summary/gene_features.html`
 The batch configuration is stored in `_ccne/run.json`. Each sample's `.ccne-checkpoints/` directory records stage state. Retain the sample IDs, order, analysis options and tool environment. Thread count may change. Input file signatures identify stages affected by changed inputs.
 
 If a sample fails, the batch continues with the remaining samples and exits with a nonzero code. Check `run_status` and `error` in the batch summary, then inspect the hidden working directory for that sample. Use a fresh output directory when changing sample membership or analysis settings.
+
+### 5.3 Diagnose a failed batch
+
+Start with the batch summary and find the row with `run_status` set to `failed`. The `error` field identifies the failed step. If the summary is missing, inspect the terminal output and the sample working directory. Check that the output parent is writable and has free space. Keep the original directory intact while investigating.
+
+| Symptom | What to check |
+|---|---|
+| Manifest rejected | Use tabs, omit the header and check that every ID is unique. |
+| File missing | Resolve the path from the manifest directory. Check the exact spelling and case. |
+| Assembly rejected | Confirm that the optional fourth column points to plain FASTA. |
+| Existing output directory | Resume the original batch or choose a new path for a different batch. |
+| Missing matrix input | Use the batch root containing both the sample directories and the summary. |
 
 ## 6. Single-sample reports
 
@@ -211,6 +222,8 @@ If a sample fails, the batch continues with the remaining samples and exits with
 - `gene_median_depth`, `contig_median_depth` and `reference_median_depth` describe corrected depth at three scales.
 - `copy_number_estimate` is relative to the whole assembly and may be fractional. `gene_to_contig_depth_ratio` reports the local ratio.
 - `status` records whether the estimate is available. Low-confidence alignments, missing coverage and repeat membership can lead to `NA`. A numerical zero has a different meaning.
+
+For example, the archived MG1655 summary lists 4,975 predicted features, 4,867 estimates and 108 unresolved features. The last two counts sum to the predicted total. The repeat and low-confidence columns describe subsets of the unresolved features. Use the feature status to interpret an individual row.
 
 ### 6.2 Repeats and plots
 
@@ -258,6 +271,17 @@ If the matrix directory contains panaroo/summary_statistics.txt, expand **Panaro
 All reports use English. CCNE-genome generates HTML when each sample and the batch summary finish. Resume refreshes reports for reused results. CCNE-matrix generates HTML when the matrix finishes. CCNE-fast and CCNE-acc retain their original output formats.
 
 The HTML copy-number and status matrices initially show groups with differing sample statuses. Switch to all groups, or filter for undetected, unresolved or fully estimated groups. Green means estimated, gray means undetected and hatching means unresolved. Hover over or focus a cell to see its status. Select the cell to locate its source in the table. Search and filter settings persist when switching views.
+
+### 8.2 Verify a report against its TSV
+
+Open the HTML and TSV files with the same base name. Use the group ID and sample name to identify a matrix cell. A sorted HTML page can place a row at a different position from its TSV counterpart. For the downloadable example, the following read-only command prints the header and the matching row from the numeric matrix. Run it from the directory containing the extracted `ecoli-reports/` folder.
+
+```bash
+matrix=ecoli-reports/_summary/orthogroup_matrix_annotated
+awk -F '	' 'NR == 1 || $1 == "group_2885"' "$matrix/orthogroup_copy_number_matrix.tsv"
+```
+
+The row contains `NA` for MG1655 and BW25113 and `1.7143` for W3110. The status table explains the missing estimates. In a spreadsheet, import the TSV as UTF-8 with tab separators and preserve identifiers as text.
 
 ## 9. Validation record
 

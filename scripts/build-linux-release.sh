@@ -24,7 +24,7 @@ stage=$(mktemp -d "$(dirname -- "$destination")/.ccne-release.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 core="$prefix.tar.gz"
 git archive --format=tar.gz --prefix="$prefix/" --output="$stage/$core" HEAD \
-    LICENSE README.md README.zh-CN.md INSTALL.zh-CN.md INSTALL.en.md GUIDE.zh-CN.md GUIDE.en.md docs/index.html docs/guide.en.md docs/examples/ecoli-reports.zip bin/ccne-genome bin/ccne-matrix lib/CCNE \
+    LICENSE README.md INSTALL.en.md GUIDE.en.md docs/index.html docs/guide.en.md docs/examples/ecoli-reports.zip bin/ccne-genome bin/ccne-matrix lib/CCNE \
     scripts/install-runtime.sh config/runtime-archives.tsv binaries/linux/README.md \
     binaries/linux/licenses binaries/linux/*-runtime-linux-64.txt \
     binaries/linux/spades.py binaries/linux/spades binaries/linux/prodigal \
@@ -32,7 +32,6 @@ git archive --format=tar.gz --prefix="$prefix/" --output="$stage/$core" HEAD \
     binaries/linux/hts_SuperDeduper binaries/linux/hts_AdapterTrimmer \
     binaries/linux/hts_SeqScreener binaries/linux/hts_PolyATTrim \
     ':(exclude,glob)binaries/linux/spades/share/spades/test_dataset*/**'
-git show HEAD:INSTALL.zh-CN.md > "$stage/INSTALL.zh-CN.md"
 git show HEAD:INSTALL.en.md > "$stage/INSTALL.en.md"
 archives=("$core")
 while IFS=$'\t' read -r component archive probe; do

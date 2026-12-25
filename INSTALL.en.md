@@ -1,7 +1,5 @@
 # CCNE 2.0 installation and configuration on Linux
 
-[中文](INSTALL.zh-CN.md)
-
 The compact Linux x86_64 distribution includes `ccne-genome`, `ccne-matrix` and the core executables. Extract it at its permanent location. Install runtime components as needed. Multiple installations can share databases on a separate disk.
 
 ## 1. Choose components
@@ -38,6 +36,20 @@ scripts/install-runtime.sh panaroo "$release"
 ```
 
 Relocation usually runs once. To move CCNE, extract the core archive in the new location and reinstall the required components there. Existing database directories remain accessible through absolute paths.
+
+### Verify the installation location
+
+Run the following checks from the extracted core directory. The release directory and the extracted installation directory serve different purposes. The installer reads archives from the former and writes runtime files into the latter.
+
+```bash
+uname -sm
+command -v perl bash
+test -x bin/ccne-genome
+test -x bin/ccne-matrix
+cat config/runtime-archives.tsv
+```
+
+Expect `Linux x86_64` and paths to Perl and Bash. The runtime manifest lists the component name, archive filename and executable used for the version check. If the installer reports a missing archive, compare the filename with the manifest and check the release directory passed as the second argument. If a checksum fails, obtain the matching archive and checksum list from the same release before retrying.
 
 ## 3. Configure external databases
 
@@ -76,6 +88,12 @@ bin/ccne-matrix --help
 The input check validates the manifest and file accessibility. The Prodigal mode uses the core and `coverage` without an external database. Assembly and CDS prediction alone require only the core. The matrix requires at least two isolates of the same species. See the [user guide](GUIDE.en.md) for output formats and restarting a batch.
 
 Each final TSV report has a corresponding HTML file. Open it in a browser to search, sort and browse pages offline. The optional plot index links to SVG files in its directory.
+
+### Check a local manifest without starting a batch
+
+Save the sample row above as `samples.tsv` and replace the two example paths with real files. The check prints the number of valid samples. It reads the manifest and checks file availability. It does not test the contents of the FASTQ files.
+
+If the shell reports a missing command, confirm that you are in the extracted CCNE directory. If a file is missing, inspect the directory containing `samples.tsv` and check whether the relative path begins there. When a database is shared between installations, use an absolute directory path and confirm that the account running CCNE can read the files.
 
 ## 5. Rebuild the distribution
 
