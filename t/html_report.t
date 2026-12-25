@@ -54,4 +54,8 @@ like($@, qr/Invalid or duplicate status row/, 'duplicate status rows rejected');
 like($html, qr/<html lang="en">/, 'English report');
 like($matrix_html, qr/>Status heatmap<\/button>/, 'English heatmap label');
 unlike($matrix_html, qr/id="language"|data-zh=/, 'no language switch');
+like($html, qr/CCNE \xC2\xB7 /, 'title separator encoded once as UTF-8');
+like($html, qr/\.join\(" \xC2\xB7 "\)/, 'tooltip separator encoded once');
+like($html, qr/\xE2\x86\x91.*\xE2\x86\x93/, 'sort arrows encoded once');
+like($html, qr/\xE2\x80\x93/, 'page range dash encoded once');
 done_testing();

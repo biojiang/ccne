@@ -1,6 +1,7 @@
 package CCNE::HtmlReport;
 use strict;
 use warnings;
+use utf8;
 use Exporter qw(import);
 use File::Temp qw(tempfile);
 use JSON::PP;
