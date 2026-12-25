@@ -59,7 +59,7 @@ function chapters(file) {
     ];
     const commands = [
         '### Choose a command',
-        'Run commands from the CCNE root. The legacy tools require the full repository. The compact distribution includes ccne-genome and ccne-matrix.',
+        'The examples below use paths relative to the CCNE root. The legacy tools require the full repository. The compact distribution includes ccne-genome and ccne-matrix.',
         '| Command | Common use | Input | Output |',
         '|---|---|---|---|',
         '| ccne-fast | Estimate using a species reference | Single-end or paired manifest | Text file |',
@@ -107,26 +107,34 @@ function chapters(file) {
         '--check-input checks the manifest and file readability. Also verify data integrity and mate pairing. Resolve relative paths from the manifest directory when investigating missing files.',
         'Use --resume to continue an existing batch or select another output directory for a new batch. The matrix --out directory must also be new.'
     ];
-    const run = 'bin/ccne-genome --in samples.tsv --out results --bakta-db /path/to/bakta-db --cpus 4';
+    const run = 'ccne-genome --in samples.tsv --out results --bakta-db /path/to/bakta-db --cpus 4';
     const workflow = [
         ...instructions.slice(0, 2),
         ...block("printf 'S02\\treads/S02_R1.fastq.gz\\treads/S02_R2.fastq.gz\\nS03\\treads/S03_R1.fastq.gz\\treads/S03_R2.fastq.gz\\n' > samples.tsv"),
         ...instructions.slice(2, 4),
-        ...block('bin/ccne-genome --in samples.tsv --check-input', run),
+        ...block('ccne-genome --in samples.tsv --check-input', run),
         ...instructions.slice(4, 7), ...block(run + ' --resume'),
         ...instructions.slice(7, 9),
-        ...block('bin/ccne-matrix --in results --out results/_summary/orthogroup_matrix --cpus 4'),
+        ...block('ccne-matrix --in results --out results/_summary/orthogroup_matrix --cpus 4'),
         ...instructions.slice(9)
     ];
+    const pathSetup = [
+        '### Add CCNE to PATH',
+        'Open Bash in the CCNE installation directory. The first command adds its bin directory to your search path for this terminal. Check that both commands resolve to the installation you selected.',
+        ...block('export PATH="$PWD/bin:$PATH"', 'command -v ccne-genome', 'command -v ccne-matrix'),
+        'To keep this setting in future interactive Bash sessions, run the following command once from the same directory. It records the absolute path in ~/.bashrc. You can then call CCNE by name from any directory.',
+        ...block(`printf '\\nexport PATH=%q:"$PATH"\\n' "$PWD/bin" >> ~/.bashrc`)
+    ];
     const intro = [
+        ...pathSetup,
         ...overview,
-        ...fast, ...block('bin/ccne-fast --help', 'bin/ccne-fast --listsp'),
+        ...fast, ...block('ccne-fast --help', 'ccne-fast --listsp'),
         ...block(single, paired),
-        ...acc, ...block('bin/ccne-acc --help'),
+        ...acc, ...block('ccne-acc --help'),
         ...block(single + '\tassemblies/S01.fasta', paired + '\tassemblies/S02.fasta'),
         ...genome, ...block(paired, 'S03\treads/S03_R1.fastq.gz\treads/S03_R2.fastq.gz\tassemblies/S03.fasta'),
-        check, ...block('bin/ccne-genome --help', 'bin/ccne-genome --in validation/ecoli/samples.tsv --check-input'),
-        ...matrix, ...block('bin/ccne-matrix --help'),
+        check, ...block('ccne-genome --help', 'ccne-genome --in validation/ecoli/samples.tsv --check-input'),
+        ...matrix, ...block('ccne-matrix --help'),
         ...block('results/', '  _summary/sample_summary.tsv', '  _summary/gene_copy_number.tsv',
             '  S02/assembly.fasta', '  S02/genes.gff', '  S02/gene_copy_number.tsv', '  S02/repeat_gene_groups.tsv',
             '  S03/ ...'),

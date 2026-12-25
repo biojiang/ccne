@@ -37,6 +37,24 @@ scripts/install-runtime.sh panaroo "$release"
 
 Relocation usually runs once. To move CCNE, extract the core archive in the new location and reinstall the required components there. Existing database directories remain accessible through absolute paths.
 
+### Add CCNE to PATH
+
+From the CCNE installation directory, add its \`bin/\` directory to the front of your Bash search path. For example, if CCNE is installed at \`/data/codex/ccne\`, the first command adds \`/data/codex/ccne/bin\` for the current terminal.
+
+\`\`\`bash
+export PATH="$PWD/bin:$PATH"
+command -v ccne-genome
+command -v ccne-matrix
+\`\`\`
+
+Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
+
+\`\`\`bash
+printf '\nexport PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
+\`\`\`
+
+You can now invoke CCNE by name from any directory. Relative input and output paths still depend on the working directory or the manifest location, as described below.
+
 ### Verify the installation location
 
 Run the following checks from the extracted core directory. The release directory and the extracted installation directory serve different purposes. The installer reads archives from the former and writes runtime files into the latter.
@@ -44,8 +62,8 @@ Run the following checks from the extracted core directory. The release director
 ```bash
 uname -sm
 command -v perl bash
-test -x bin/ccne-genome
-test -x bin/ccne-matrix
+ccne-genome --help
+ccne-matrix --help
 cat config/runtime-archives.tsv
 ```
 
@@ -61,8 +79,8 @@ Expect `Linux x86_64` and paths to Perl and Bash. The runtime manifest lists the
 After installing the corresponding runtime, use the database downloader to prepare a shared directory.
 
 ```bash
-bin/ccne-genome --download-db bakta --db-root /data/db/ccne
-bin/ccne-genome --download-db mob-suite --db-root /data/db/ccne
+ccne-genome --download-db bakta --db-root /data/db/ccne
+ccne-genome --download-db mob-suite --db-root /data/db/ccne
 ```
 
 Database setup runs independently of sample processing. Without `--db-root`, CCNE uses `db/` under the installation directory. A custom root contains the same `bakta/db-light/` and `mob-suite/` subdirectories. Pass the same root when running CCNE. Explicit `--bakta-db` and `--origin-db` paths take precedence. The `BAKTA_DB` environment variable can also override the Bakta path derived from the root. CCNE reuses a complete database and publishes new files only after successful download and initialization.
@@ -80,9 +98,9 @@ sampleA	reads/sampleA_R1.fastq.gz	reads/sampleA_R2.fastq.gz
 ```
 
 ```bash
-bin/ccne-genome --help
-bin/ccne-genome --in samples.tsv --check-input
-bin/ccne-matrix --help
+ccne-genome --help
+ccne-genome --in samples.tsv --check-input
+ccne-matrix --help
 ```
 
 The input check validates the manifest and file accessibility. The Prodigal mode uses the core and `coverage` without an external database. Assembly and CDS prediction alone require only the core. The matrix requires at least two isolates of the same species. See the [user guide](GUIDE.en.md) for output formats and restarting a batch.
@@ -93,7 +111,7 @@ Each final TSV report has a corresponding HTML file. Open it in a browser to sea
 
 Save the sample row above as `samples.tsv` and replace the two example paths with real files. The check prints the number of valid samples. It reads the manifest and checks file availability. It does not test the contents of the FASTQ files.
 
-If the shell reports a missing command, confirm that you are in the extracted CCNE directory. If a file is missing, inspect the directory containing `samples.tsv` and check whether the relative path begins there. When a database is shared between installations, use an absolute directory path and confirm that the account running CCNE can read the files.
+If the shell reports a missing command, run `command -v ccne-genome` and check that your Bash PATH includes the installation directory’s `bin/` folder. If a file is missing, inspect the directory containing `samples.tsv` and check whether the relative path begins there. When a database is shared between installations, use an absolute directory path and confirm that the account running CCNE can read the files.
 
 ## 5. Rebuild the distribution
 

@@ -12,6 +12,25 @@ For a first look at the output, download the [example archive](docs/examples/eco
 # Citation
 Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
 # Quick start
+
+## Add CCNE to PATH
+
+From the CCNE installation directory, add its \`bin/\` directory to the front of your Bash search path. For example, if CCNE is installed at \`/data/codex/ccne\`, the first command adds \`/data/codex/ccne/bin\` for the current terminal.
+
+\`\`\`bash
+export PATH="$PWD/bin:$PATH"
+command -v ccne-genome
+command -v ccne-matrix
+\`\`\`
+
+Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
+
+\`\`\`bash
+printf '\nexport PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
+\`\`\`
+
+You can now invoke CCNE by name from any directory. Relative input and output paths still depend on the working directory or the manifest location, as described below.
+
 ## ccne-fast
 ```
 $ ccne-fast --amr KPC-2 --sp Kpn --in File.list --out result.txt --cpus 4
@@ -64,7 +83,9 @@ $ cd $HOME
 
 $ git clone https://github.com/biojiang/ccne.git
 
-$ $HOME/ccne/bin/ccne --help
+$ cd "$HOME/ccne"
+$ export PATH="$PWD/bin:$PATH"
+$ ccne-genome --help
 ```
 ## Check installation
 Check the ccne version:
@@ -485,7 +506,7 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 
 ## Batch assembly and genome annotation
 
-`bin/ccne-genome` uses SPAdes for paired-end isolate assembly and Bakta for
+`ccne-genome` uses SPAdes for paired-end isolate assembly and Bakta for
 gene prediction and functional annotation by default. It then estimates gene
 copy numbers using GC-corrected read depth, extending the ccne-acc method
 to the predicted gene intervals. Select
@@ -517,7 +538,7 @@ binaries/linux/bakta/bin/python binaries/linux/bakta/bin/conda-unpack
 Run the relocation command only once after unpacking at the final path.
 See `binaries/linux/README.md` for the reproducible package specification.
 The prebuilt runtime contains Perl too; if system Perl is unavailable,
-use `binaries/linux/bakta/bin/perl bin/ccne-genome --help` to run the
+use `binaries/linux/bakta/bin/perl "$(command -v ccne-genome)" --help` to run the
 Perl entry point directly.
 
 The Bakta 6.0 light database is kept separately at `db/bakta/db-light/`.
@@ -525,7 +546,7 @@ Once installed, it is only read during analysis. To download and install
 the compatible light database via Bakta's official tool:
 
 ```sh
-bin/ccne-genome --download-db bakta
+ccne-genome --download-db bakta
 ```
 
 Pass `--db-root DIR` to install and use databases under a shared root.
@@ -555,11 +576,11 @@ are resolved from the manifest directory.
 
 ```sh
 printf 'example\treads_1.fq.gz\treads_2.fq.gz\n' > samples.tsv
-bin/ccne-genome --in samples.tsv --check-input
-bin/ccne-genome --in samples.tsv --out results --cpus 4
-bin/ccne-genome --in samples.tsv --out fast-results --cpus 4 --annotator prodigal
-bin/ccne-genome --in samples.tsv --out annotation-results --cpus 4 --annotation-only
-bin/ccne-genome --in samples.tsv --out plotted-results --cpus 4 --plot-mapping
+ccne-genome --in samples.tsv --check-input
+ccne-genome --in samples.tsv --out results --cpus 4
+ccne-genome --in samples.tsv --out fast-results --cpus 4 --annotator prodigal
+ccne-genome --in samples.tsv --out annotation-results --cpus 4 --annotation-only
+ccne-genome --in samples.tsv --out plotted-results --cpus 4 --plot-mapping
 ```
 
 Each completed sample directory contains assembly.fasta, genes.gff,
@@ -580,8 +601,8 @@ Repeat the original command with `--resume` after an interruption or a sample
 failure. For example:
 
 ```sh
-bin/ccne-genome --in samples.tsv --out results --cpus 4 --predict-origin --plot-mapping
-bin/ccne-genome --in samples.tsv --out results --cpus 8 --predict-origin --plot-mapping --resume
+ccne-genome --in samples.tsv --out results --cpus 4 --predict-origin --plot-mapping
+ccne-genome --in samples.tsv --out results --cpus 8 --predict-origin --plot-mapping --resume
 ```
 
 A resumable batch records its analysis configuration in
@@ -688,15 +709,15 @@ clusters (orthogroups) using sequence similarity and genomic context.
 For a new batch:
 
 ```sh
-bin/ccne-genome --in samples.tsv --out results --cpus 4 --orthogroup-matrix
+ccne-genome --in samples.tsv --out results --cpus 4 --orthogroup-matrix
 ```
 
 For an existing completed CCNE batch, run the matrix step independently:
 
 ```sh
-bin/ccne-matrix --in results --cpus 4
+ccne-matrix --in results --cpus 4
 # Optional alternative destination:
-bin/ccne-matrix --in results --out matrix-results --cpus 4
+ccne-matrix --in results --out matrix-results --cpus 4
 ```
 
 The default destination is `results/_summary/orthogroup_matrix/`. This
@@ -815,7 +836,7 @@ gene before GC correction and reports:
 The confidence criteria are configurable:
 
 ```sh
-bin/ccne-genome --in samples.tsv --out results --cpus 4 --min-mapq 20 --min-confident-fraction 0.8
+ccne-genome --in samples.tsv --out results --cpus 4 --min-mapq 20 --min-confident-fraction 0.8
 ```
 
 The defaults use MAPQ 20 and require at least 80% of overlapping primary
@@ -882,7 +903,7 @@ must be available in `db/mob-suite/`, or set its path explicitly with
 before starting the requested analysis.
 
 ```sh
-bin/ccne-genome --in samples.tsv --out origin-results --cpus 4 --predict-origin
+ccne-genome --in samples.tsv --out origin-results --cpus 4 --predict-origin
 ```
 
 To perform origin prediction along with assembly and annotation only,

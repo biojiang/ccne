@@ -55,25 +55,43 @@ scripts/install-runtime.sh panaroo "$release"
 
 To move an installation, reinstall the components at the new path. The [English installation guide](../INSTALL.en.md) lists versions, download links and offline configuration details.
 
-### 2.2 External databases
+### 2.2 Add CCNE to PATH
+
+From the CCNE installation directory, add its \`bin/\` directory to the front of your Bash search path. For example, if CCNE is installed at \`/data/codex/ccne\`, the first command adds \`/data/codex/ccne/bin\` for the current terminal.
+
+\`\`\`bash
+export PATH="$PWD/bin:$PATH"
+command -v ccne-genome
+command -v ccne-matrix
+\`\`\`
+
+Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
+
+\`\`\`bash
+printf '\nexport PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
+\`\`\`
+
+You can now invoke CCNE by name from any directory. Relative input and output paths still depend on the working directory or the manifest location, as described below.
+
+### 2.3 External databases
 
 The default database root is `db/`. The `--db-root DIR` option changes the parent of `bakta/db-light/` and `mob-suite/`. Explicit database paths take priority. For Bakta the precedence is `--bakta-db`, then `BAKTA_DB`, then the root layout.
 
 The standalone installer reuses an initialized database. A failed installation leaves the existing destination intact and does not publish incomplete files.
 
 ```bash
-bin/ccne-genome --download-db bakta --db-root /data/db/ccne
+ccne-genome --download-db bakta --db-root /data/db/ccne
 ```
 
 For a shared installation, verify that `/data/db/ccne/bakta/db-light/version.json` exists. For an offline installation, copy the entire initialized directory and retain its internal paths. The [installation guide](../INSTALL.en.md) covers archive verification and database layouts.
 
-### 2.3 Check the four commands
+### 2.4 Check the four commands
 
 ```bash
-bin/ccne-fast --help
-bin/ccne-acc --help
-bin/ccne-genome --help
-bin/ccne-matrix --help
+ccne-fast --help
+ccne-acc --help
+ccne-genome --help
+ccne-matrix --help
 ```
 
 Run the first two checks only in the full source checkout. A help page confirms that the program starts. It does not check the input files or verify the external database.
@@ -136,7 +154,7 @@ Start IDs with a letter or digit. Subsequent characters can include letters, dig
 
 ```bash
 cd /data/codex/ccne
-bin/ccne-genome --in validation/ecoli/samples.tsv --check-input
+ccne-genome --in validation/ecoli/samples.tsv --check-input
 ```
 
 The example returns `3 valid sample(s)`. This checks the manifest and whether each input is readable and nonempty. FASTQ integrity, pair order, databases and executable versions require separate checks.
@@ -177,8 +195,8 @@ Use a local test manifest with a fourth column pointing to an existing uncompres
 demo=tests/samples.tsv
 mkdir -p tmp
 out=tmp/guide-demo
-bin/ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal --cpus 2
-bin/ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal --cpus 2 --resume
+ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal --cpus 2
+ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal --cpus 2 --resume
 ```
 
 Use a new output directory on the first run. Check `_summary/gene_features.html` and `_summary/sample_summary.html`. On a second run, the log should show `Reuse completed sample` and `Reuse batch summary`.
@@ -237,7 +255,7 @@ The origin report distinguishes `plasmid_predicted`, `chromosome_candidate` and 
 
 The sample summary has one row per sample. The gene summary concatenates all sample rows. The orthogroup matrix has one row per cluster and one value column per sample.
 
-The standalone `ccne-matrix` command reads a completed batch root containing sample directories and `_summary/`. The default destination is `_summary/orthogroup_matrix/`. Choose a new destination if the directory exists. Use `bin/ccne-matrix --help` to see available options.
+The standalone `ccne-matrix` command reads a completed batch root containing sample directories and `_summary/`. The default destination is `_summary/orthogroup_matrix/`. Choose a new destination if the directory exists. Use `ccne-matrix --help` to see available options.
 
 Open `validation/ecoli/results/_summary/orthogroup_matrix_annotated/orthogroup_copy_number_matrix.html` to view the example.
 
