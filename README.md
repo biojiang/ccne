@@ -43,6 +43,7 @@ export PATH="$PWD/ccne/bin:$PATH"
 ```
 
 ## ccne-fast
+`ccne-fast` estimates the copy number of a selected antimicrobial resistance gene directly from single-end or paired-end sequencing reads. It uses a species-specific housekeeping gene as a reference. The output includes the estimated read depth and standard deviation for both genes, along with the estimated copy number for each sample.
 ```
 $ ccne-fast --amr KPC-2 --sp Kpn --in File.list --out result.txt --cpus 4
 All finished! Enjoy!
@@ -58,6 +59,7 @@ ID      rpoB reads depth        SD of rpoB reads depth  KPC-2 reads depth       
 SRR14561347     653.944899478779        53.7865295303472        2006.6179138322 96.5807513871426        3.06848163420428
 ```
 ## ccne-acc
+`ccne-acc` estimates the copy number of a selected antimicrobial resistance gene using sequencing reads and a corresponding genome assembly for each sample. It uses the sample’s own assembly as the reference. The output reports the reference read depth, target gene read depth, and estimated copy number for each sample.
 ```
 $ ccne-acc --amr KPC-2 --in File.list --out result.txt --cpus 4
 All finished! Enjoy!
