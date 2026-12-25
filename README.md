@@ -630,7 +630,7 @@ Hover or focus a cell for details, or select it to locate the source table
 cell. Gray indicates no detection and hatching indicates an unresolved result.
 The heatmap matches samples by header and groups by ID.
 
-HTML reports show Chinese and English by default. Use the language menu to display either language.
+The report interface is in English. CCNE-genome creates reports when each sample and the batch summary finish. CCNE-matrix creates reports when the matrix finishes. CCNE-fast and CCNE-acc produce their original output files.
 The original TSV files remain the input for downstream tools. Resume regenerates
 HTML from the verified tables.
 
