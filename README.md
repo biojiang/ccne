@@ -1,4 +1,4 @@
-# ccne: Carbapenemase-encoding gene Copy Number Estimator
+# ccne 2.0: genome-wide copy number estimation and orthogroup reports
 [Offline documentation](docs/index.html) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Download example reports](docs/examples/ecoli-reports.zip)
 
 ## Documentation and distribution
@@ -11,17 +11,21 @@ For a first look at the output, download the [example archive](docs/examples/eco
 **C**arbapenemase-encoding gene **C**opy **N**umber **E**stimator (ccne) is a tool to estimate the copy number of AMR genes. It uses housekeeping gene as the reference and compares the count of reads that mapped to AMR genes with the count of reads that mapped to the reference gene. 
 # Citation
 Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
+        
+        
+        
+        
 # Quick start
 
 ## Add CCNE to PATH
 
 From the CCNE installation directory, add its \`bin/\` directory to the front of your Bash search path. For example, if CCNE is installed at \`/data/codex/ccne\`, the first command adds \`/data/codex/ccne/bin\` for the current terminal.
 
-\`\`\`bash
+```bash
 export PATH="$PWD/bin:$PATH"
 command -v ccne-genome
 command -v ccne-matrix
-\`\`\`
+```
 
 Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
 
