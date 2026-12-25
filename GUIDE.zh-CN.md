@@ -231,6 +231,8 @@ bin/ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal
 
 ### 8.1 矩阵状态热图
 
+如果矩阵目录含有 panaroo/summary_statistics.txt，展开任一矩阵报告标题下的 **Panaroo summary statistics** 即可查看原始统计。
+
 所有报告界面均使用英文。ccne-genome 在每个样本和批次汇总完成时自动生成 HTML，断点续跑时也会刷新复用结果的报告。ccne-matrix 在矩阵完成时生成 HTML。ccne-fast 和 ccne-acc 沿用原有输出格式。
 
 拷贝数矩阵和状态矩阵的 HTML 默认显示状态有差异的同源基因簇。可切换到全部簇，或筛选含未检出、含无法估计及全部已估计的簇。绿色表示已估计，灰色表示未检出，斜纹表示无法估计。悬停或用键盘聚焦单元格可查看状态原因。点击单元格会切换到原表并定位对应记录。切换视图时保留搜索和筛选条件。

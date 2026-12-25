@@ -49,11 +49,28 @@ sub matrix_status {
     return {indices => [@indices{@samples}], states => \%states};
 }
 
+sub panaroo_statistics {
+    my ($dir) = @_;
+    my $path = "$dir/panaroo/summary_statistics.txt";
+    return '' unless -f $path;
+    open my $in, '<:raw', $path or die "Read $path: $!\n";
+    my $text = do { local $/; <$in> };
+    close $in or die "Close $path: $!\n";
+    return '' unless defined $text && length $text;
+    $text = decode('UTF-8', $text);
+    $text =~ s/&/&amp;/g;
+    $text =~ s/</&lt;/g;
+    $text =~ s/>/&gt;/g;
+    return encode('UTF-8', '<details class="statistics"><summary>Panaroo summary statistics</summary>'
+        . '<pre>' . $text . '</pre></details>');
+}
+
 sub write_html_reports {
     my ($dir) = @_;
     opendir my $dh, $dir or die "Read report directory $dir: $!\n";
     my @files = sort grep { /\A[a-zA-Z0-9_]+\.tsv\z/ && -f "$dir/$_" } readdir $dh;
     closedir $dh;
+    my $statistics = panaroo_statistics($dir);
     for my $file (@files) {
         my $output = "$dir/$file";
         $output =~ s/\.tsv\z/.html/;
@@ -83,6 +100,9 @@ header,nav,section{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 a{color:#08695b;text-underline-offset:3px}
 nav a[aria-current]{font-weight:700;color:#16352e}
 section{margin:18px 0}
+.statistics{background:white;border:1px solid #c8d9d3;border-radius:8px;padding:10px 12px}
+.statistics summary{cursor:pointer;font-weight:650;color:#08695b}
+.statistics pre{overflow:auto;tab-size:24;line-height:1.8;margin-bottom:0}
 header{justify-content:space-between}
 header h1{flex:1;min-width:220px}
 th button{white-space:normal;min-width:100px;text-align:left}
@@ -127,6 +147,9 @@ td.selected{outline:2px solid #12695b;outline-offset:-3px;background:#ddf2eb}
 <header>
 <h1></h1>
 </header>
+HTML
+        print {$out} $statistics;
+        print {$out} encode('UTF-8', <<'HTML');
 <section id="views" hidden>
 <button id="heat" aria-pressed="true">Status heatmap</button>
 <button id="table" aria-pressed="false">Table</button>
