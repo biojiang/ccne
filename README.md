@@ -81,11 +81,6 @@ The sample manifest is a tab-separated file with no header. Each row contains a 
 
 The example below shows the input layout and a preview of the per-gene report. To inspect the archived results, extract [ecoli-reports.zip](docs/examples/ecoli-reports.zip) and open the `ecoli-reports` directory.
 
-| Strain | ENA run accession | Sample accession |
-|---|---|---|
-| MG1655 | [DRR171212](https://www.ebi.ac.uk/ena/browser/view/DRR171212) | SAMD00162285 |
-| W3110 | [SRR306102](https://www.ebi.ac.uk/ena/browser/view/SRR306102) | SAMN00631872 |
-| BW25113 | [ERR10183273](https://www.ebi.ac.uk/ena/browser/view/ERR10183273) | SAMEA111351667 |
 
 ```text
 $ head -n 3 samples.tsv
@@ -105,6 +100,15 @@ $ head -n 2 results/_summary/gene_copy_number.tsv
 sample_id	gene_id	contig	start	end	strand	feature_type	length	gene_median_depth	contig_median_depth	reference_median_depth	copy_number_estimate	contig_copy_number_estimate	gene_to_contig_depth_ratio	covered_fraction	status	observed_gene_depth_ratio	repeat_group_id	raw_alignments	confident_alignments	mapq0_alignments	confident_alignment_fraction	low_or_unavailable_mapq_fraction	mapq0_alignment_fraction	min_mapq	min_confident_fraction	annotation
 MG1655	GDAJIP_00001	NODE_1_length_414104_cov_19.619718	542	1084	+	CDS	543	55	58	57	0.9649	1.0175	0.9483	1.0000	estimated	0.9649	NA	156	156	0	1.0000	0.0000	0.0000	20	0.8	Bifunctional adenosylcobalamin biosynthesis protein
 ```
+
+### Example data for three *E. coli* strains
+| Strain | ENA run accession | Sample accession |
+|---|---|---|
+| MG1655 | [DRR171212](https://www.ebi.ac.uk/ena/browser/view/DRR171212) | SAMD00162285 |
+| W3110 | [SRR306102](https://www.ebi.ac.uk/ena/browser/view/SRR306102) | SAMN00631872 |
+| BW25113 | [ERR10183273](https://www.ebi.ac.uk/ena/browser/view/ERR10183273) | SAMEA111351667 |
+
+
 
 ## ccne-matrix
 
