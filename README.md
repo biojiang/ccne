@@ -16,16 +16,21 @@ CCNE 2.0 extends copy-number estimation from selected genes to individual genes 
 See the [installation guide](INSTALL.md) and [user guide](GUIDE.md), or download the [example reports and TSV files](docs/examples/ecoli-reports.zip) to explore results from three *E. coli* K-12 isolates.
 
 # Introduction
-**C**arbapenemase-encoding gene **C**opy **N**umber **E**stimator (ccne) is a tool to estimate the copy number of AMR genes. It uses housekeeping gene as the reference and compares the count of reads that mapped to AMR genes with the count of reads that mapped to the reference gene. 
-# Citation
-Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
-        
-        
-        
-        
-        
-        
-        
+
+**CCNE** (Carbapenemase-encoding gene Copy Number Estimator) was originally developed to estimate the copy number of carbapenemase-encoding genes from sequencing reads. CCNE 2.0 extends this approach to individual genes across bacterial genomes and enables comparisons across isolates of the same species.
+
+CCNE provides four command-line tools.
+
+- `ccne-fast` estimates the copy number of a selected gene using a species-specific housekeeping gene as a reference.
+- `ccne-acc` uses a genome assembly as the reference.
+- `ccne-genome` accepts paired-end FASTQ files and optional existing assemblies, then produces per-gene copy-number estimates and batch summaries.
+- `ccne-matrix` uses Panaroo to group homologous genes across isolates and generates separate matrices for copy-number estimates and their status.
+
+The genome-wide workflow estimates copy number by comparing the median GC-corrected read depth of each gene with the median depth across the assembly. It groups identical gene sequences and flags cases where individual estimates are unreliable.
+
+Interactive HTML reports let users search, sort, and filter results offline. The matrix heatmaps distinguish genes that were not detected (`0`) from those whose copy numbers could not be estimated (`NA`).
+
+            
         
 # Quick start
 
@@ -520,6 +525,9 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 * Institute of Antibiotics, Huashan hospital, Fudan University
 * jiangjianping@fudan.edu.cn
 
+# Citation
+Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
+        
 ## Batch assembly and genome annotation
 
 `ccne-genome` uses SPAdes for paired-end isolate assembly and Bakta for
