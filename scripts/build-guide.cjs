@@ -5,6 +5,8 @@ const root = path.join(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8').replace(/\r\n/g, '\n');
 const escape = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const inline = s => escape(s).replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\((?:docs\/)?examples\/ecoli-reports\.zip\)/g, '<a href="examples/ecoli-reports.zip" download>$1</a>')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 <code>$2</code>');
 const routes = ['gettingstarted/quickstart','commands','installation','legacy','examples/ecoli',
     'genome','reports/samples','reports/matrix','reports/html','validation'];
@@ -58,16 +60,23 @@ function chapters(file, lang) {
         '### 打开已有报告',
         '先查看批次汇总，再按样本和同源基因簇查看结果。报告在服务器上，下载 HTML 后可离线查看。',
         '### 验证范围',
-        '三株的历史核心流程已完成。此次检查通过了 171 项自动化测试，并核对了 23 份 HTML。ccne-acc 因缺少 Math::CDF 未能启动。'
+        '三株的历史核心流程已完成。此次检查通过了 186 项自动化测试，并核对了 23 份 HTML。ccne-acc 因缺少 Math::CDF 未能启动。'
     ] : [
         '### Check the three-isolate manifest',
         'Run this command from the CCNE root on the Linux server. The example uses paired FASTQ files for MG1655, W3110 and BW25113.',
         '### Open existing reports',
         'Start with the batch summary, then inspect sample and orthogroup reports. Download the HTML files from the server to read them offline.',
         '### Validation scope',
-        'The historical core workflow completed for all three strains. The current checks passed 171 automated tests and verified 23 HTML reports. ccne-acc could not start because Math::CDF was missing.'
+        'The historical core workflow completed for all three strains. The current checks passed 186 automated tests and verified 23 HTML reports. ccne-acc could not start because Math::CDF was missing.'
     ];
-    const intro = [quick[0],quick[1],'```bash',
+    const download = zh ? [
+        '### 下载示例结果',
+        '[下载三株示例报告与 TSV](examples/ecoli-reports.zip)（约 2.7 MiB）。解压后打开 `ecoli-reports/_summary/sample_summary.html`。完整步骤见“三株大肠杆菌示例”。'
+    ] : [
+        '### Download example results',
+        '[Download the three-strain reports and TSV files](examples/ecoli-reports.zip) (about 2.7 MiB). Extract the archive and open `ecoli-reports/_summary/sample_summary.html`. See the E. coli example for details.'
+    ];
+    const intro = [...download,quick[0],quick[1],'```bash',
         'bin/ccne-genome --in validation/ecoli/samples.tsv --check-input','```',
         '`3 valid sample(s)`',quick[2],quick[3],
         '- `validation/ecoli/results/_summary/sample_summary.html`',

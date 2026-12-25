@@ -1,6 +1,6 @@
 # CCNE 中文操作指南与三株大肠杆菌验证记录
 
-适用版本为开发分支 `codex/genome-workflow`，验证代码版本为 `4249c68f`。本指南使用 Linux x86_64 环境。除安装示例外，所有相对路径均以 CCNE 根目录为起点。示例服务器的根目录为 `/data/codex/ccne`。
+适用版本为开发分支 `codex/genome-workflow`，验证代码版本为 `ef564037`。本指南使用 Linux x86_64 环境。除安装示例外，所有相对路径均以 CCNE 根目录为起点。示例服务器的根目录为 `/data/codex/ccne`。
 
 ## 1. 选择入口
 
@@ -92,7 +92,27 @@ bin/ccne-matrix --help
 
 ## 4. 三株大肠杆菌示例
 
-### 4.1 样本及清单
+### 4.1 下载示例结果
+
+[下载三株大肠杆菌示例包](docs/examples/ecoli-reports.zip)（约 2.7 MiB）。压缩包包含 14 份英文 HTML、14 份对应的 TSV 和 Panaroo 原始统计。只需浏览器即可查看，无需安装 CCNE。包内不含原始 FASTQ、组装序列或数据库。
+
+1. 在在线指南中点击下载链接，保存为 `ecoli-reports.zip`。若使用离线指南，压缩包位于 `docs/examples/`。从其他电脑复制指南时，请连同 `examples` 目录一起复制。
+2. 在下载目录中校验文件。Windows PowerShell 使用 `Get-FileHash .\ecoli-reports.zip -Algorithm SHA256`。Linux 使用 `sha256sum ecoli-reports.zip`。结果应与下方摘要一致，大小写均可。
+3. Windows 右键点击压缩包并选择“全部解压缩”。Linux 使用 `unzip ecoli-reports.zip`。保留完整目录结构，确保顶部导航能打开同目录的其他报告。
+4. 在解压目录中打开 `ecoli-reports/_summary/sample_summary.html`，启用 JavaScript。若页面只显示表头，请确认已完整解压并允许本地脚本运行。
+
+`3069959f38f5c9e0bc8333a16036246720f3f70857314b4843b78840bbdd612a`
+
+### 4.2 从样本汇总找到矩阵记录
+
+1. 在样本汇总中搜索 `MG1655`。该行的 `run_status` 为 `completed`，`predicted_genes` 为 4,975。清空搜索框后应显示三行。
+2. 打开 `MG1655/gene_copy_number.html` 查看单样本表。通过顶部导航切换到重复组表。示例使用历史单样本报告，字段布局与新版略有差异。
+3. 进入 `_summary/orthogroup_matrix_annotated/`，打开 `orthogroup_copy_number_matrix.html`。展开 **Panaroo summary statistics**，核对 Total genes 为 4,724。默认筛选 **Different statuses** 显示 557 个簇。
+4. 选择 **All orthogroups**，搜索 `group_0`。在表格视图中核对该行的 MG1655、W3110、BW25113 数值分别为 1.0000、1.1169 和 1.0938。按完整簇 ID 核对，搜索也会匹配包含该字符串的其他行。
+5. 搜索 `group_2885`，点击热图中的斜纹单元格定位到表格。对应的状态矩阵中，MG1655 和 BW25113 均为 `unresolved_gene`，数值表中均为 `NA`。W3110 的状态为 `estimated`，数值为 1.7143。
+6. 在同目录的 TSV 中按簇 ID 和样本列名核对。HTML 搜索和分页仅影响页面显示，导入电子表格时选择 UTF-8 和制表符分隔。
+
+### 4.3 样本及清单
 
 三株均为大肠杆菌 K-12 实验室株。数据目录为 `validation/ecoli/`，清单为 `validation/ecoli/samples.tsv`。
 
@@ -112,7 +132,7 @@ BW25113	reads/ERR10183273_1.fastq.gz	reads/ERR10183273_2.fastq.gz
 
 样本 ID 以字母或数字开头，后续可使用字母、数字、下划线、点和连字符。空行和以 `#` 开头的注释行会被忽略。不要在 R1、R2 两列填写同一文件。
 
-### 4.2 先检查输入
+### 4.4 先检查输入
 
 ```bash
 cd /data/codex/ccne
@@ -121,7 +141,7 @@ bin/ccne-genome --in validation/ecoli/samples.tsv --check-input
 
 三株示例返回 `3 valid sample(s)`。该检查覆盖清单结构、文件是否存在、非空及可读性。FASTQ 内容完整性、配对顺序、数据库及程序版本需要另外检查。
 
-### 4.3 查看已有结果
+### 4.5 查看已有结果
 
 三株的现有结果位于 `validation/ecoli/results/`。打开 `_summary/sample_summary.html` 可以查看样本状态和组装统计。用浏览器打开 HTML 文件即可离线查看。把整组报告复制到其他电脑时，保留同目录文件，便于使用顶部导航。
 
@@ -243,7 +263,7 @@ bin/ccne-genome --in "$demo" --out "$out" --annotation-only --annotator prodigal
 
 | 项目 | 结果 |
 |---|---|
-| 程序回归测试 | 9 个测试文件，171 项全部通过 |
+| 程序回归测试 | 9 个测试文件，186 项全部通过 |
 | 命令入口 | `ccne-fast`、`ccne-genome`、`ccne-matrix` 的帮助页正常 |
 | `ccne-acc` | 缺少 `Math::CDF`，帮助入口退出码 2 |
 | 三株清单 | 常规检查和矩阵模式清单检查均通过 |

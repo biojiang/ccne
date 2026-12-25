@@ -1,6 +1,6 @@
 # CCNE User Guide and Three-Isolate Validation
 
-This guide covers the Linux x86_64 development branch `codex/genome-workflow`. The software checks used revision `4249c68f`. Paths are relative to the CCNE root unless otherwise stated. The example server uses `/data/codex/ccne`.
+This guide covers the Linux x86_64 development branch `codex/genome-workflow`. The software checks used revision `ef564037`. Paths are relative to the CCNE root unless otherwise stated. The example server uses `/data/codex/ccne`.
 
 ## 1. Choose a command
 
@@ -92,7 +92,27 @@ The legacy commands write a user-named text file. Their text files do not have t
 
 ## 4. Three E. coli isolates
 
-### 4.1 Samples and manifest
+### 4.1 Download the example results
+
+[Download the three-strain E. coli example](examples/ecoli-reports.zip) (about 2.7 MiB). The archive includes 14 English HTML reports, their 14 TSV files and the original Panaroo statistics. A browser is sufficient. The archive excludes raw FASTQ files, assemblies and databases.
+
+1. Click the download link in the online guide and save `ecoli-reports.zip`. The offline guide includes the archive in `docs/examples/`. Keep the `examples` directory alongside the guide when copying it.
+2. Verify the file in your download directory. Use `Get-FileHash .\ecoli-reports.zip -Algorithm SHA256` in Windows PowerShell or `sha256sum ecoli-reports.zip` on Linux. Compare the result with the digest below, ignoring case.
+3. On Windows, right-click the ZIP and choose Extract All. On Linux, run `unzip ecoli-reports.zip`. Keep the folder structure intact so the navigation links work.
+4. Open `ecoli-reports/_summary/sample_summary.html` in a browser with JavaScript enabled. If only the headers appear, check that you extracted the entire archive and allowed local scripts.
+
+`3069959f38f5c9e0bc8333a16036246720f3f70857314b4843b78840bbdd612a`
+
+### 4.2 Trace a record from the summary to the matrix
+
+1. Search for `MG1655` in the sample summary. Its `run_status` is `completed` and `predicted_genes` is 4,975. Clear the search to see all three rows.
+2. Open `MG1655/gene_copy_number.html` for the sample table. Use the top navigation to open the repeat group table. These historical reports use an earlier column layout.
+3. Open `orthogroup_copy_number_matrix.html` in `_summary/orthogroup_matrix_annotated/`. Expand **Panaroo summary statistics** and check that Total genes is 4,724. The default **Different statuses** filter shows 557 groups.
+4. Select **All orthogroups** and search for `group_0`. In Table view, check the row for MG1655, W3110 and BW25113. The values are 1.0000, 1.1169 and 1.0938 respectively. Match the full group ID because search also matches substrings.
+5. Search for `group_2885` and select a hatched cell to locate it in the table. The status matrix shows `unresolved_gene` for MG1655 and BW25113, both with `NA` in the numeric table. W3110 has `estimated` and 1.7143.
+6. Check the TSV in the same directory using the group ID and sample name. Search and pagination affect only the display. Select UTF-8 and tab separation when importing a TSV into a spreadsheet.
+
+### 4.3 Samples and manifest
 
 The example includes three E. coli K-12 laboratory strains. The manifest is `validation/ecoli/samples.tsv`.
 
@@ -112,7 +132,7 @@ BW25113	reads/ERR10183273_1.fastq.gz	reads/ERR10183273_2.fastq.gz
 
 Start IDs with a letter or digit. Subsequent characters can include letters, digits, underscores, periods and hyphens. Blank lines and comments starting with `#` are ignored. R1 and R2 must be different files.
 
-### 4.2 Check the input
+### 4.4 Check the input
 
 ```bash
 cd /data/codex/ccne
@@ -121,7 +141,7 @@ bin/ccne-genome --in validation/ecoli/samples.tsv --check-input
 
 The example returns `3 valid sample(s)`. This checks the manifest and whether each input is readable and nonempty. FASTQ integrity, pair order, databases and executable versions require separate checks.
 
-### 4.3 Open existing reports
+### 4.5 Open existing reports
 
 Open `validation/ecoli/results/_summary/sample_summary.html` in a browser. Keep related reports in the same directory when copying them to another computer so that the navigation links work.
 
@@ -243,7 +263,7 @@ The current checks covered command loading, manifest validation, regression test
 
 | Check | Result |
 |---|---|
-| Regression suite | 171 checks passed across 9 test files |
+| Regression suite | 186 checks passed across 9 test files |
 | Command help | `ccne-fast`, `ccne-genome` and `ccne-matrix` loaded |
 | `ccne-acc` | Missing `Math::CDF`, exit code 2 |
 | Three-isolate manifest | Basic and matrix-mode checks passed |
