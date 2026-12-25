@@ -36,19 +36,17 @@ Interactive HTML reports let users search, sort, and filter results offline. The
 
 ## Add CCNE to PATH
 
-From the CCNE installation directory, add its \`bin/\` directory to the front of your Bash search path. For example, if CCNE is installed at \`/data/codex/ccne\`, the first command adds \`/data/codex/ccne/bin\` for the current terminal.
+From the CCNE installation directory, add its `bin/` directory to the front of your Bash search path. 
 
 ```bash
 export PATH="$PWD/bin:$PATH"
-command -v ccne-genome
-command -v ccne-matrix
 ```
 
 Check that both paths point to this installation. To keep the setting for future interactive Bash sessions, run the following command once from the same directory. It saves the absolute path and preserves the existing search path when Bash starts.
 
-\`\`\`bash
-printf '\nexport PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
-\`\`\`
+```bash
+printf 'export PATH=%q:"$PATH"\n' "$PWD/bin" >> ~/.bashrc
+```
 
 You can now invoke CCNE by name from any directory. Relative input and output paths still depend on the working directory or the manifest location, as described below.
 
