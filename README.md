@@ -86,14 +86,14 @@ $ head -n 3 samples.tsv
 MG1655   reads/DRR171212_1.fastq.gz    reads/DRR171212_2.fastq.gz
 W3110    reads/SRR306102_1.fastq.gz    reads/SRR306102_2.fastq.gz
 BW25113  reads/ERR10183273_1.fastq.gz  reads/ERR10183273_2.fastq.gz
-
-$ cd ecoli-reports
-$ ls MG1655
-gene_copy_number.html  gene_copy_number.tsv  repeat_gene_groups.html  repeat_gene_groups.tsv
-
-$ head -n 2 MG1655/gene_copy_number.tsv | cut -f1,2,9,11,12,16
-sample_id  gene_id        gene_median_depth  reference_median_depth  copy_number_estimate  status
-MG1655     GDAJIP_00001   55                 57                      0.9649                estimated
+$ ccne-genome --in samples.tsv --check-input
+3 valid sample(s)
+$ ccne-genome --in samples.tsv --out results --cpus 4
+$ ls results
+BW25113  MG1655  W3110  _ccne  _summary
+$ head -n 2 results/MG1655/gene_copy_number.tsv | cut -f1,2,9,11,12,16
+sample_id  gene_id       gene_median_depth  reference_median_depth  copy_number_estimate  status
+MG1655     GDAJIP_00001  55                 57                      0.9649                estimated
 ```
 
 ## ccne-matrix
@@ -103,10 +103,9 @@ MG1655     GDAJIP_00001   55                 57                      0.9649     
 The following example uses the annotated matrix in the extracted `ecoli-reports` directory.
 
 ```text
-$ cd _summary/orthogroup_matrix_annotated
-$ ls *.tsv
-orthogroup_copy_number_matrix.tsv  orthogroup_members.tsv  orthogroup_status_matrix.tsv
-orthogroup_summary.tsv             unassigned_genes.tsv
+$ ccne-matrix --in results --cpus 4
+
+$ cd results/_summary/orthogroup_matrix
 
 $ head -n 2 orthogroup_copy_number_matrix.tsv | cut -f1,3,9-11
 orthogroup_id  present_samples  MG1655  W3110   BW25113
