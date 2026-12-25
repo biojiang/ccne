@@ -72,6 +72,54 @@ $ head result.txt
 ID      Average reference reads depth   KPC-2 reads depth       Estimated KPC-2 copy number
 SRR14561347     570     2127    3.73157894736842
 ```
+
+## ccne-genome
+
+The sample manifest is a tab-separated file with no header. Each row contains a sample ID and the paths to the paired FASTQ files. An optional fourth column specifies an existing, uncompressed FASTA assembly.
+
+The example below shows the input layout and a preview of the per-gene report. To inspect the archived results, extract [ecoli-reports.zip](docs/examples/ecoli-reports.zip) and open the `ecoli-reports` directory.
+
+```text
+$ head -n 3 samples.tsv
+MG1655   reads/DRR171212_1.fastq.gz    reads/DRR171212_2.fastq.gz
+W3110    reads/SRR306102_1.fastq.gz    reads/SRR306102_2.fastq.gz
+BW25113  reads/ERR10183273_1.fastq.gz  reads/ERR10183273_2.fastq.gz
+
+$ cd ecoli-reports
+$ ls MG1655
+gene_copy_number.html  gene_copy_number.tsv  repeat_gene_groups.html  repeat_gene_groups.tsv
+
+$ head -n 2 MG1655/gene_copy_number.tsv | cut -f1,2,9,11,12,16
+sample_id  gene_id        gene_median_depth  reference_median_depth  copy_number_estimate  status
+MG1655     GDAJIP_00001   55                 57                      0.9649                estimated
+```
+
+## ccne-matrix
+
+`ccne-matrix` reads a completed `ccne-genome` batch directory. The copy-number matrix contains one row per orthogroup and one column per sample. The status matrix records whether each estimate was available.
+
+The following example uses the annotated matrix in the extracted `ecoli-reports` directory.
+
+```text
+$ cd _summary/orthogroup_matrix_annotated
+$ ls *.tsv
+orthogroup_copy_number_matrix.tsv  orthogroup_members.tsv  orthogroup_status_matrix.tsv
+orthogroup_summary.tsv             unassigned_genes.tsv
+
+$ head -n 2 orthogroup_copy_number_matrix.tsv | cut -f1,3,9-11
+orthogroup_id  present_samples  MG1655  W3110   BW25113
+group_0        3                1.0000  1.1169  1.0938
+
+$ head -n 2 orthogroup_status_matrix.tsv
+orthogroup_id  MG1655     W3110      BW25113
+group_0        estimated  estimated  estimated
+
+$ tail -n 1 panaroo/summary_statistics.txt
+Total genes    (0% <= strains <= 100%)    4724
+```
+
+Open `orthogroup_copy_number_matrix.html` in a browser to explore the interactive heatmap and view the Panaroo summary statistics.
+
 # Installation
 ## Bioconda [![install with bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/ccne/README.html) [![Anaconda-Server Badge](https://anaconda.org/bioconda/ccne/badges/downloads.svg)](https://anaconda.org/bioconda/ccne)
 If you use Conda you can use the Bioconda channel:
