@@ -180,7 +180,12 @@ function chapters(file, lang) {
     pages.unshift({title:zh?'快速开始':'Quick start',route:routes[0],html:markdown(intro)});
     return pages;
 }
-const data = {zh:chapters('GUIDE.zh-CN.md','zh'),en:chapters('docs/guide.en.md','en')};
+const english = read('GUIDE.en.md');
+fs.writeFileSync(path.join(root, 'docs/guide.en.md'), english
+    .replaceAll('](GUIDE.zh-CN.md)', '](../GUIDE.zh-CN.md)')
+    .replaceAll('](docs/examples/', '](examples/')
+    .replaceAll('](INSTALL.en.md)', '](../INSTALL.en.md)'));
+const data = {zh:chapters('GUIDE.zh-CN.md','zh'),en:chapters('GUIDE.en.md','en')};
 const template = read('docs/template.html');
 const html = template.replace('<!--CHAPTERS-->', () => JSON.stringify(data).replaceAll('<','\\u003c'));
 fs.writeFileSync(path.join(root,'docs/index.html'),html);

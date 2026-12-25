@@ -1,5 +1,7 @@
 # CCNE 中文操作指南与三株大肠杆菌验证记录
 
+[English](GUIDE.en.md)
+
 适用版本为开发分支 `codex/genome-workflow`，验证代码版本为 `ef564037`。本指南使用 Linux x86_64 环境。除安装示例外，所有相对路径均以 CCNE 根目录为起点。示例服务器的根目录为 `/data/codex/ccne`。
 
 ## 1. 选择入口

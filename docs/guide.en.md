@@ -1,5 +1,7 @@
 # CCNE User Guide and Three-Isolate Validation
 
+[中文](../GUIDE.zh-CN.md)
+
 This guide covers the Linux x86_64 development branch `codex/genome-workflow`. The software checks used revision `ef564037`. Paths are relative to the CCNE root unless otherwise stated. The example server uses `/data/codex/ccne`.
 
 ## 1. Choose a command
@@ -53,7 +55,7 @@ scripts/install-runtime.sh bakta "$release"
 scripts/install-runtime.sh panaroo "$release"
 ```
 
-To move an installation, reinstall the components at the new path. The repository file `INSTALL.zh-CN.md` lists versions, download links and offline configuration details.
+To move an installation, reinstall the components at the new path. The [English installation guide](../INSTALL.en.md) lists versions, download links and offline configuration details.
 
 ### 2.2 External databases
 

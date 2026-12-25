@@ -1,5 +1,7 @@
 # CCNE 2.0 Linux 安装与配置
 
+[English](INSTALL.en.md)
+
 精简包面向 Linux x86_64，包含 `ccne-genome`、`ccne-matrix` 和核心可执行程序。请在最终安装目录解包。运行环境按需安装，数据库可以放在独立磁盘上，并在多个 CCNE 安装之间共享。
 
 ## 1. 选择组件
