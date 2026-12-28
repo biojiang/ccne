@@ -301,6 +301,7 @@ Name|Description
 |KPC-2 reads coverage|The estimated reads coverage of the input carbapenemase-encoding gene
 |Estimated KPC-2 copy number|Divide the reads coverage of AMR gene into that of housekeeping gene
 
+---
 
 `ccne-genome` writes a separate directory for each sample under the output directory specified by `--out`. The `_summary/` directory contains the batch reports. `ccne-matrix` writes its reports to `_summary/orthogroup_matrix/` by default.
 
