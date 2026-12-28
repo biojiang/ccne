@@ -404,6 +404,7 @@ Each row represents one orthogroup. The first eight columns describe the group. 
 
 Use the orthogroup ID and sample column name to match entries across the two matrices. The status matrix explains why a numeric entry is `NA`. For example, `unresolved_gene` indicates an unresolved member estimate, while `sample_failed` indicates a failed sample run.
 ## Tutorial
+## ccne-fast & ccne-acc
 1. Fetch the reads files (SRR14561347) in fastq format from NCBI SRA database. (SRR14561347 generated from a *Klebsiella pneumoinae* clinical isolate with triple KPC-2 encoding genes on the plasmid)
 ```
 $ fasterq-dump --split-3 SRR14561347
@@ -431,8 +432,9 @@ $ head result.txt
 ID      rpoB reads depth        SD of rpoB reads depth  KPC-2 reads depth       SD of KPC-2 reads depth Estimated KPC-2 copy number
 SRR14561347     653.944899478779        53.7865295303472        2006.6179138322 96.5807513871426        3.06848163420428
 ```
+## ccne-genome & ccne-matrix
 
-## ccne-fast & ccne-acc
+
 ## AMR genes (2412 genes) in ccne
 |Antimicrobial agents|Subtypes|Gene or protein names1
 |:---|:--|:---
