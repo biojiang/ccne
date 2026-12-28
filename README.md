@@ -431,6 +431,8 @@ $ head result.txt
 ID      rpoB reads depth        SD of rpoB reads depth  KPC-2 reads depth       SD of KPC-2 reads depth Estimated KPC-2 copy number
 SRR14561347     653.944899478779        53.7865295303472        2006.6179138322 96.5807513871426        3.06848163420428
 ```
+
+## ccne-fast & ccne-acc
 ## AMR genes (2412 genes) in ccne
 |Antimicrobial agents|Subtypes|Gene or protein names1
 |:---|:--|:---
