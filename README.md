@@ -270,6 +270,21 @@ Default output: RESULTS_DIR/_summary/orthogroup_matrix
 * Sequence read file(s) in FASTQ format (can be .gz compressed) format
 * AMR gene name (refer to --listdb)
 * The genome assembly
+### ccne-genome
+
+* A tab-separated sample manifest with no header and one row per sample.
+* Three required columns in order: a unique sample ID, the path to the R1 FASTQ file, and the path to the R2 FASTQ file. Both FASTQ files may be gzip-compressed (`.fastq.gz`).
+* An optional fourth column containing the path to an existing, uncompressed genome assembly in FASTA format.
+* Relative file paths are resolved from the directory containing the manifest.
+* A compatible Bakta database is required for the default annotation mode. Prodigal mode requires no annotation database.
+
+### ccne-matrix
+
+* A completed `ccne-genome` batch directory containing at least two isolates of the same species.
+* A `_summary/` directory containing `sample_summary.tsv` and `gene_copy_number.tsv`.
+* A directory for each completed sample, named after its sample ID and containing `assembly.fasta`, `genes.gff`, `gene_copy_number.tsv`, and `repeat_gene_groups.tsv`.
+* Panaroo installed and available to CCNE.
+
 ## Output File
 The ccne will output the result to the file with the name the user provided.
 ## Columns in the output file
