@@ -300,6 +300,105 @@ Name|Description
 |Average reads coverage|The estimated reads coverage of the genome
 |KPC-2 reads coverage|The estimated reads coverage of the input carbapenemase-encoding gene
 |Estimated KPC-2 copy number|Divide the reads coverage of AMR gene into that of housekeeping gene
+
+
+`ccne-genome` writes a separate directory for each sample under the output directory specified by `--out`. The `_summary/` directory contains the batch reports. `ccne-matrix` writes its reports to `_summary/orthogroup_matrix/` by default.
+
+Each final TSV report has a matching HTML file for offline viewing. The copy-number and status matrices also include interactive heatmaps.
+
+### ccne-genome
+
+| File | Description |
+|---|---|
+| `<sample_id>/assembly.fasta` | Genome assembly used for the sample |
+| `<sample_id>/genes.gff` | Feature coordinates, strand, and annotations |
+| `<sample_id>/genes.fna` | Nucleotide sequences of annotated features |
+| `<sample_id>/proteins.faa` | Predicted protein sequences |
+| `<sample_id>/gene_copy_number.tsv` | Per-feature read depth, copy-number estimates, and estimation status |
+| `<sample_id>/repeat_gene_groups.tsv` | Group-level estimates for features with identical sequences |
+| `_summary/sample_summary.tsv` | Run status, assembly statistics, and estimation counts for each sample |
+| `_summary/gene_copy_number.tsv` | Combined per-feature results across samples |
+| `_summary/repeat_gene_groups.tsv` | Combined repeat-group results across samples |
+| `<sample_id>/mapping_plots/index.html` | Index of gene and contig depth plots generated with `--plot-mapping` |
+| `<sample_id>/contig_origin.tsv` and `<sample_id>/gene_origin.tsv` | Predicted sequence origins reported with `--predict-origin` |
+
+### ccne-matrix
+
+| File | Description |
+|---|---|
+| `orthogroup_copy_number_matrix.tsv` | Copy-number estimates for each orthogroup and sample, with annotations and CDS length statistics |
+| `orthogroup_status_matrix.tsv` | Detection and estimation status for each orthogroup and sample |
+| `orthogroup_members.tsv` | Member gene IDs, sample IDs, coordinates, lengths, annotations, and gene-level estimates |
+| `orthogroup_summary.tsv` | Counts of assigned CDS and samples with detected, estimated, or unresolved results |
+| `unassigned_genes.tsv` | Non-CDS features and CDS that Panaroo did not assign to an orthogroup |
+| `panaroo_samples.tsv` | Sample ID mapping and CDS assignment counts |
+| `panaroo/summary_statistics.txt` | Panaroo counts for core, soft core, shell, and cloud genes, with the corresponding prevalence thresholds |
+
+## Columns in the Output Files
+
+### ccne-genome
+
+#### `gene_copy_number.tsv`
+
+Each row represents one annotated feature. The sample and batch reports use the same columns. Read depths are GC-corrected, and the median calculations include positions with zero coverage.
+
+| Name | Description |
+|---|---|
+| `sample_id` | Sample ID from the input manifest |
+| `gene_id` | Feature ID within the sample |
+| `contig` | ID of the contig containing the feature |
+| `start` | First base of the feature, using one-based coordinates |
+| `end` | Last base of the feature, inclusive |
+| `strand` | Strand of the feature (`+` or `-`) |
+| `feature_type` | Feature type, such as CDS, tRNA, or rRNA |
+| `length` | Feature length in base pairs |
+| `gene_median_depth` | Median read depth across the feature |
+| `contig_median_depth` | Median read depth across the entire contig |
+| `reference_median_depth` | Median read depth across all bases in the assembly |
+| `copy_number_estimate` | Gene median depth divided by reference median depth. `NA` indicates that an independent estimate was unavailable |
+| `contig_copy_number_estimate` | Contig median depth divided by reference median depth |
+| `gene_to_contig_depth_ratio` | Gene median depth divided by contig median depth |
+| `covered_fraction` | Fraction of feature bases with nonzero read depth |
+| `status` | Estimation status or reason an independent estimate was unavailable |
+| `observed_gene_depth_ratio` | Gene-to-reference depth ratio before applying the estimation checks |
+| `repeat_group_id` | Sample-specific repeat-group ID, or `NA` for features outside a repeat group |
+| `raw_alignments` | Number of alignments counted for the feature before filtering by mapping quality |
+| `confident_alignments` | Number of alignments meeting the minimum mapping quality threshold |
+| `mapq0_alignments` | Number of alignments with a mapping quality of zero |
+| `confident_alignment_fraction` | Fraction of counted alignments meeting the mapping quality threshold |
+| `low_or_unavailable_mapq_fraction` | Fraction of counted alignments with low or unavailable mapping quality |
+| `mapq0_alignment_fraction` | Fraction of counted alignments with a mapping quality of zero |
+| `min_mapq` | Minimum mapping quality required for a confident alignment |
+| `min_confident_fraction` | Minimum fraction of confident alignments required for an independent estimate |
+| `annotation` | Feature description from the GFF file, or `NA` if unavailable |
+| `predicted_origin` | Predicted origin of the containing contig. This column appears only with `--predict-origin` |
+
+### ccne-matrix
+
+#### `orthogroup_copy_number_matrix.tsv`
+
+Each row represents one orthogroup. The first eight columns describe the group. The remaining columns contain one copy-number estimate per sample.
+
+| Name | Description |
+|---|---|
+| `orthogroup_id` | Unique orthogroup identifier |
+| `annotation` | Representative annotation selected from the member CDS |
+| `present_samples` | Number of samples with at least one CDS assigned to the orthogroup |
+| `annotated_cds` | Total number of CDS assigned to the orthogroup across all samples |
+| `avg_cds_per_present_sample` | Mean number of assigned CDS among samples containing the orthogroup |
+| `min_cds_length_bp` | Length of the shortest member CDS in base pairs |
+| `max_cds_length_bp` | Length of the longest member CDS in base pairs |
+| `avg_cds_length_bp` | Mean length of all member CDS in base pairs |
+| `<sample_id>` | Estimated copy number for the orthogroup in that sample. `0` means the orthogroup was not detected. `NA` means no estimate was available |
+
+#### `orthogroup_status_matrix.tsv`
+
+| Name | Description |
+|---|---|
+| `orthogroup_id` | Orthogroup identifier shared with the copy-number matrix |
+| `<sample_id>` | Detection or estimation status for the orthogroup in that sample |
+
+Use the orthogroup ID and sample column name to match entries across the two matrices. The status matrix explains why a numeric entry is `NA`. For example, `unresolved_gene` indicates an unresolved member estimate, while `sample_failed` indicates a failed sample run.
 ## Tutorial
 1. Fetch the reads files (SRR14561347) in fastq format from NCBI SRA database. (SRR14561347 generated from a *Klebsiella pneumoinae* clinical isolate with triple KPC-2 encoding genes on the plasmid)
 ```
