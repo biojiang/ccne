@@ -303,8 +303,7 @@ Name|Description
 
 ---
 
-`ccne-genome` writes a separate directory for each sample under the output directory specified by `--out`. The `_summary/` directory contains the batch reports. `ccne-matrix` writes its reports to `_summary/orthogroup_matrix/` by default.
-
+`ccne-genome` writes a separate directory for each sample under the output directory specified by `--out`. The `_summary/` directory contains the batch reports. 
 Each final TSV report has a matching HTML file for offline viewing. The copy-number and status matrices also include interactive heatmaps.
 
 ### ccne-genome
@@ -373,6 +372,9 @@ Each row represents one annotated feature. The sample and batch reports use the 
 | `min_confident_fraction` | Minimum fraction of confident alignments required for an independent estimate |
 | `annotation` | Feature description from the GFF file, or `NA` if unavailable |
 | `predicted_origin` | Predicted origin of the containing contig. This column appears only with `--predict-origin` |
+
+---
+`ccne-matrix` writes its reports to `_summary/orthogroup_matrix/` by default.
 
 ### ccne-matrix
 
