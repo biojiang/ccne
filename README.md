@@ -322,6 +322,8 @@ Each final TSV report has a matching HTML file for offline viewing. The copy-num
 | `<sample_id>/mapping_plots/index.html` | Index of gene and contig depth plots generated with `--plot-mapping` |
 | `<sample_id>/contig_origin.tsv` and `<sample_id>/gene_origin.tsv` | Predicted sequence origins reported with `--predict-origin` |
 
+---
+`ccne-matrix` writes its reports to `_summary/orthogroup_matrix/` by default.
 ### ccne-matrix
 
 | File | Description |
@@ -373,8 +375,7 @@ Each row represents one annotated feature. The sample and batch reports use the 
 | `annotation` | Feature description from the GFF file, or `NA` if unavailable |
 | `predicted_origin` | Predicted origin of the containing contig. This column appears only with `--predict-origin` |
 
----
-`ccne-matrix` writes its reports to `_summary/orthogroup_matrix/` by default.
+
 
 ### ccne-matrix
 
