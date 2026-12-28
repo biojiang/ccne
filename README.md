@@ -223,6 +223,43 @@ Computation:
   --cpus [N]         Number of CPUs to use (default '1')
 
 ```
+## ccne-genome
+```
+Usage: ccne-genome --in samples.tsv [--check-input | --out DIR] [--resume] [--cpus 4]
+                   [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
+                   [--min-mapq 20] [--min-confident-fraction 0.8]
+                   [--predict-origin] [--origin-db PATH] [--orthogroup-matrix] [--db-root DIR]
+       ccne-genome --download-db bakta|mob-suite [--db-root DIR]
+Tab-separated rows, no header: sample_id R1 R2 [assembly.fasta]
+Paths are relative to the manifest. Assembly input is uncompressed FASTA.
+Quality-controls paired reads with HTStream before SPAdes and mapping.
+Uses the bundled SPAdes and annotation tools if available, then searches PATH.
+Bakta is the default annotator; --annotator prodigal selects the fast CDS-only mode.
+Bakta requires a compatible database (--bakta-db, BAKTA_DB or db/bakta/db-light).
+Outputs assembly.fasta, genes.gff, genes.fna and proteins.faa per sample.
+Bakta mode also retains its full annotation output in bakta/.
+CCNE estimates copy numbers using GC-corrected read depth and reports exact repeat groups.
+A gene requires the configured fraction of confident primary alignments for
+independent estimation (default MAPQ >= 20 and confident fraction >= 0.8).
+Use --annotation-only to stop after assembly and annotation.
+Use --plot-mapping to write one full-contig SVG per contig and one per gene
+with its interval highlighted (default off).
+Use --predict-origin for optional MOB-recon contig and gene origin predictions.
+Batch-level TSV reports are written to _summary/ after all samples finish.
+Use --orthogroup-matrix to infer CDS orthogroups between isolates of the
+same bacterial species with Panaroo and create a copy-number matrix.
+Use --download-db to install and initialize the selected database without a sample manifest.
+Use --db-root to choose a shared database root (default: db/ under CCNE).
+Use --resume to continue an existing checkpointed batch.
+Existing output directories are protected without --resume.
+```
+## ccne-matrix
+```
+Usage: ccne-matrix --in RESULTS_DIR [--out NEW_DIR] [--cpus 4]
+Build an orthogroup copy-number matrix for completed CCNE samples from
+the same bacterial species, using Panaroo and the existing gene-depth reports.
+Default output: RESULTS_DIR/_summary/orthogroup_matrix
+```
 # Running
 ## Input Requirements
 ### ccne-fast
