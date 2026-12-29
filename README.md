@@ -224,7 +224,7 @@ Computation:
 
 ```
 ## ccne-genome
-```
+
 | Option | Meaning |
 |---|---|
 | `--in` | Manifest |
@@ -240,7 +240,7 @@ Computation:
 | `--orthogroup-matrix` | Orthogroup matrix for one species |
 | `--resume` | Validate and reuse existing checkpoints |
 | `--db-root`, `--bakta-db`, `--origin-db` | Database paths |
-```
+
 ## ccne-matrix
 ```
 Usage: ccne-matrix --in RESULTS_DIR [--out NEW_DIR] [--cpus 4]
