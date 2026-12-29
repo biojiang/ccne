@@ -237,7 +237,7 @@ Computation:
 | `--min-confident-fraction` | Confident alignment fraction, default 0.8 |
 | `--plot-mapping` | Per-feature and per-contig SVGs and index |
 | `--predict-origin` | Optional origin report |
-| `--orthogroup-matrix` | Orthogroup matrix for one species |
+| `--orthogroup-matrix` | Generate an orthogroup copy-number matrix automatically after `ccne-genome` finishes processing the samples and writes the batch summary. This option uses the same matrix-building routine as `ccne-matrix`. If the matrix was generated successfully, there is no need to run `ccne-matrix` separately. To generate a matrix later from an existing batch or choose a different output directory, use the standalone `ccne-matrix` command.|
 | `--resume` | Validate and reuse existing checkpoints |
 | `--db-root`, `--bakta-db`, `--origin-db` | Database paths |
 
