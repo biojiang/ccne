@@ -162,7 +162,10 @@ $ ccne-genome --help
 ## Check installation
 Check the ccne version:
 ```
-$ ccne --version
+$ ccne-acc --version
+$ ccne-fast --version
+$ ccne-genome --version
+$ ccne-matrix --version
 ```
 Check dependencies:<br/>
 The ccne will check the dependencies automatically each time before running.
