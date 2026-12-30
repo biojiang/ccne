@@ -487,9 +487,6 @@ Used for getting bed files</br>
 * **blast**&</br>
 Used for finding AMR gene on the genome</br>
 *Camacho C., Coulouris G., et al., 2008, BLAST+: architecture and applications, BMC Bioinformatics, 0:42.* [PMID:[20003500](https://pubmed.ncbi.nlm.nih.gov/20003500)]
-* **perl Math::CDF**&</br>
-Used for estimating AMR CN</br>
-[Math::CDF](https://metacpan.org/pod/Math::CDF)
 <p>& Only required for ccne-acc, the others are required for both ccne-fast and ccne-acc.</p>
 
 # Test environment

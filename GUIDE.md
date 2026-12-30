@@ -310,8 +310,7 @@ The current checks covered command loading, manifest validation, regression test
 | Check | Result |
 |---|---|
 | Regression suite | 186 checks passed across 9 test files |
-| Command help | `ccne-fast`, `ccne-genome` and `ccne-matrix` loaded |
-| `ccne-acc` | Missing `Math::CDF`, exit code 2 |
+| Command help | All four commands loaded |
 | Three-isolate manifest | Basic and matrix-mode checks passed |
 | Invalid input | Incompatible options and missing matrix batch summaries were rejected |
 | Synthetic fixture | Annotation-only mode, resume and HTML summary passed |
