@@ -90,6 +90,7 @@ For a shared installation, verify that `/data/db/ccne/bakta/db-light/version.jso
 ```bash
 ccne-fast --help
 ccne-acc --help
+ccne-acc --version
 ccne-genome --version
 ccne-matrix --version
 ccne-genome --help

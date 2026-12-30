@@ -129,7 +129,7 @@ Computation:
 ## ccne-acc
 ```
 Name:
-  ccne-acc 1.1.0 by Jianping Jiang <jiangjianping@fudan.edu.cn>
+  ccne-acc 2.0.0 by Jianping Jiang <jiangjianping@fudan.edu.cn>
 Synopsis:
   Carbapenemase-encoding gene copy number estimator
 Usage:

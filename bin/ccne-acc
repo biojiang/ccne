@@ -25,13 +25,16 @@ use Time::Piece;
 use Time::Seconds;
 use Scalar::Util qw(openhandle);
 use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use CCNE::Version ();
 use Cwd qw(abs_path);
 
 # global variables
 my $OPSYS = $^O;
 my $BINDIR = "$FindBin::RealBin/../binaries/$OPSYS";
 my $EXE = $FindBin::RealScript;
-my $VERSION = "1.1.2";
+my $VERSION = $CCNE::Version::VERSION;
+version() if @ARGV == 1 && $ARGV[0] eq "--version";
 my $AUTHOR = 'Jianping Jiang <jiangjianping@fudan.edu.cn>';
 my (@Options,@LOG,$quiet,$multiref,$dbdir,$AMR_Gene,$confdir,%info_amr,$input,$output,$threads);
 $dbdir = $ENV{'CCNE_DBDIR'} || abs_path("$FindBin::RealBin/../db");
@@ -445,7 +448,7 @@ sub usage {
 #----------------------------------------------------------------------
 
 sub version {
-  print STDERR "$EXE $VERSION\n";
+  print "$EXE $VERSION\n";
   exit;
 }
 
