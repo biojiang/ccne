@@ -265,7 +265,7 @@ Default output: RESULTS_DIR/_summary/orthogroup_matrix
 * An optional fourth column containing the path to an existing, uncompressed genome assembly in FASTA format.
 
 ### ccne-matrix
-
+* If you run `ccne-genome` with `--orthogroup-matrix`, it automatically generates the orthogroup copy-number and status matrices after writing the batch summary. Once the matrices are generated successfully, you do not need to run `ccne-matrix` separately.
 * A completed `ccne-genome` batch directory containing at least two isolates of the same species.
 * A `_summary/` directory containing `sample_summary.tsv` and `gene_copy_number.tsv`.
 
