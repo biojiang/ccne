@@ -62,6 +62,8 @@ Run the following checks from the extracted core directory. The release director
 ```bash
 uname -sm
 command -v perl bash
+ccne-genome --version
+ccne-matrix --version
 ccne-genome --help
 ccne-matrix --help
 cat config/runtime-archives.tsv

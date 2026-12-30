@@ -8,16 +8,20 @@ use FindBin;
 use lib "$FindBin::RealBin/../lib";
 use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix);
 
-my ($input, $output, $help);
+use CCNE::Version ();
+
+my ($version, $input, $output, $help);
 my $cpus = 1;
 my $usage = <<'HELP';
-Usage: ccne-matrix --in RESULTS_DIR [--out NEW_DIR] [--cpus 4]
+Usage: ccne-matrix --version
+       ccne-matrix --in RESULTS_DIR [--out NEW_DIR] [--cpus 4]
 Build an orthogroup copy-number matrix for completed CCNE samples from
 the same bacterial species, using Panaroo and the existing gene-depth reports.
 Default output: RESULTS_DIR/_summary/orthogroup_matrix
 HELP
 GetOptions('in=s' => \$input, 'out=s' => \$output, 'cpus=i' => \$cpus,
-    'help' => \$help) or die $usage;
+    'version' => \$version, 'help' => \$help) or die $usage;
+if ($version) { print "ccne-matrix $CCNE::Version::VERSION\n"; exit 0 }
 if ($help) { print $usage; exit 0 }
 die $usage unless defined($input) && $cpus > 0 && !@ARGV;
 $input = abs_path($input);
