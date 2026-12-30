@@ -716,8 +716,8 @@ For Linux (compiled on Ubuntu 16.04 LTS) some of the binaries are included.
 
 # Author
 * Jiang Jianping
-* Institute of Antibiotics, Huashan hospital, Fudan University
-* jiangjianping@fudan.edu.cn
+* Institute of Dermatology, Shanghai Jiao Tong University School of Medicine, Shanghai, China
+* jianping.jiang@sjtu.edu.cn/jiangjianping@fudan.edu.cn
 
 # Citation
 Jiang J, Chen L,Chen X, Li P, Xu X, Fowler VG, van Duin D, Wang M.2022.Carbapenemase-Encoding Gene Copy Number Estimator (CCNE): a Tool for Carbapenemase Gene Copy Number Estimation. Microbiol Spectr10:e01000-22. https://doi.org/10.1128/spectrum.01000-22
