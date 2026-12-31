@@ -1,6 +1,5 @@
 # Install CCNE 2.0 on Linux
 
-This guide covers Bash on Linux x86_64. The [GitHub repository](https://github.com/biojiang/ccne) includes the four commands, core executables and pinned software lists. The [Releases page](https://github.com/biojiang/ccne/releases) currently lists v1.1.0. To install CCNE 2.0, use the source checkout below. If you already have the prebuilt archives, see [Offline installation](#5-offline-installation).
 
 ## 1. Download CCNE from GitHub
 
