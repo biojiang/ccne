@@ -130,8 +130,8 @@ The full checkout includes the legacy reference directories `db/AMR/` and `db/Ho
 Install the corresponding runtime first. 
 
 ```bash
-ccne-genome --download-db bakta --db-root $PWD/db/ccne
-ccne-genome --download-db mob-suite --db-root $PWD/db/ccne
+ccne-genome --download-db bakta --db-root "$PWD/db"
+ccne-genome --download-db mob-suite --db-root "$PWD/db"
 ```
 
 Database setup runs independently of sample processing. Without `--db-root`, CCNE uses `db/` under the installation directory. A custom root contains the same `bakta/db-light/` and `mob-suite/` subdirectories. Pass the same root when running CCNE. Explicit `--bakta-db` and `--origin-db` paths take precedence. The `BAKTA_DB` environment variable can also override the Bakta path derived from the root. CCNE reuses a complete database and publishes new files only after successful download and initialization.
@@ -141,7 +141,7 @@ Database setup runs independently of sample processing. Without `--db-root`, CCN
 Check the files for the databases you installed. The downloader also checks the remaining required files and indexes. If it reports an incomplete installation, restore a complete copy or choose a new database root.
 
 ```bash
-db_root=$PWD/db/ccne
+db_root=$PWD/db
 ls -lh "$db_root/bakta/db-light/"{version.json,bakta.db,pscc.dmnd}
 ls -ld "$db_root/bakta/db-light/amrfinderplus-db/latest"
 ls -lh "$db_root/mob-suite/"{status.txt,clusters.txt,taxa.sqlite}
