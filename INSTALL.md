@@ -127,12 +127,11 @@ The full checkout includes the legacy reference directories `db/AMR/` and `db/Ho
 
 ### Download and initialize databases
 
-Install the corresponding runtime first. Select a writable directory with enough space for both the downloaded archive and the extracted database. The example uses `/data/db/ccne`. Replace it with an absolute path you can write to. Choose the download commands for the components you installed.
+Install the corresponding runtime first. 
 
 ```bash
-mkdir -p /data/db/ccne
-ccne-genome --download-db bakta --db-root /data/db/ccne
-ccne-genome --download-db mob-suite --db-root /data/db/ccne
+ccne-genome --download-db bakta --db-root $PWD/db/ccne
+ccne-genome --download-db mob-suite --db-root $PWD/db/ccne
 ```
 
 Database setup runs independently of sample processing. Without `--db-root`, CCNE uses `db/` under the installation directory. A custom root contains the same `bakta/db-light/` and `mob-suite/` subdirectories. Pass the same root when running CCNE. Explicit `--bakta-db` and `--origin-db` paths take precedence. The `BAKTA_DB` environment variable can also override the Bakta path derived from the root. CCNE reuses a complete database and publishes new files only after successful download and initialization.
@@ -142,7 +141,7 @@ Database setup runs independently of sample processing. Without `--db-root`, CCN
 Check the files for the databases you installed. The downloader also checks the remaining required files and indexes. If it reports an incomplete installation, restore a complete copy or choose a new database root.
 
 ```bash
-db_root=/data/db/ccne
+db_root=$PWD/db/ccne
 ls -lh "$db_root/bakta/db-light/"{version.json,bakta.db,pscc.dmnd}
 ls -ld "$db_root/bakta/db-light/amrfinderplus-db/latest"
 ls -lh "$db_root/mob-suite/"{status.txt,clusters.txt,taxa.sqlite}
@@ -151,7 +150,7 @@ ls -lh "$db_root/mob-suite/"{status.txt,clusters.txt,taxa.sqlite}
 To use an existing Bakta installation in the current shell, set `BAKTA_DB` to the directory containing `version.json`.
 
 ```bash
-export BAKTA_DB=/data/db/ccne/bakta/db-light
+export BAKTA_DB=$PWD/db/ccne/bakta/db-light
 ```
 
 ### Offline database setup
