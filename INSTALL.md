@@ -1,6 +1,5 @@
 # CCNE 2.0 installation and configuration on Linux
 
-The compact Linux x86_64 distribution includes `ccne-genome`, `ccne-matrix` and the core executables. Extract it at its permanent location. Install runtime components as needed. Multiple installations can share databases on a separate disk.
 
 ## 1. Choose components
 
