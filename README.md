@@ -172,60 +172,36 @@ The ccne will check the dependencies automatically each time before running.
 
 # Usage
 ## ccne-fast
-```
-Name:
-  ccne-fast 1.1.0 by Jianping Jiang <jiangjianping@fudan.edu.cn>
-Synopsis:
-  Carbapenemase-encoding gene copy number estimator
-Usage:
-  ccne-fast --amr KPC-2 --sp Kpn --in File.list --out result.txt
-General:
-  --help             This help
-  --version          Print version and exit
-  --quiet            No screen output (default OFF)
-Setup:
-  --dbdir [X]        CCNE database root folders (default '$CCNE_bin/db')
-  --listdb           List all configured AMRs
-  --listsp           List all configured species and housekeeping genes
-  --fmtdb            Format all the bwa index
-Input:
-  --amr [X]          AMR gene name, such as KPC-2, NDM-1, etc or AMR ID. Please refer to --listdb (required)
-  --sp [X]           Species name[Kpn|Eco|Aba|Pae|Pls|...]. Please refer to --listsp. (required)
-  --ref [X]          Reference gene defalut(such as Kpn:rpoB Aba:rpoB Eco:polB Pae:pps), please refer to --listsp. Note: When --sp is set to Pls, this parameter should be set to a replicon type.
-  --in [X]           Input file name (required)
-Outputs:
-  --out [X]          Output file name (required)
-Computation:
-  --flank [N]        The flanking length of sequence to be excluded (default '0')
-  --cpus [N]         Number of CPUs to use (default '1')
-  --multiref         Use the reads depth of all the available sequences (default OFF)
-
-```
+| Option | Meaning |
+|---|---|
+| `--in` | Required. Path to the sample manifest containing sample IDs and single-end or paired-end FASTQ paths. |
+| `--out` | Required. Path to the output text file. |
+| `--amr` | Required. Name or database ID of the target gene. Use `--listdb` to view available entries. |
+| `--sp` | Required. Species code. Use `--listsp` to view supported species and their reference genes. |
+| `--ref` | Reference housekeeping gene. By default, CCNE uses the reference gene configured for the selected species. |
+| `--multiref` | Use all available housekeeping genes for the selected species. Disabled by default. |
+| `--flank` | Number of flanking bases to exclude. Default is `0`. |
+| `--cpus` | Number of CPU threads. Default is `1`. |
+| `--dbdir` | Path to the CCNE database directory. Defaults to `CCNE_DBDIR` if set, or `db/` under the CCNE installation directory. |
+| `--listdb` | List the target genes configured in the database and exit. |
+| `--listsp` | List supported species, species codes, and housekeeping genes and exit. |
+| `--fmtdb` | Build BWA indexes for the configured reference sequences and exit. |
+| `--quiet` | Suppress progress messages. Disabled by default. |
+| `--version` | Print the program version and exit. |
+| `--help` | Display the help message and exit. |
 ## ccne-acc
-```
-Name:
-  ccne-acc 1.1.0 by Jianping Jiang <jiangjianping@fudan.edu.cn>
-Synopsis:
-  Carbapenemase-encoding gene copy number estimator
-Usage:
-  ccne-acc --amr KPC-2 --in File.list --out result.txt
-General:
-  --help             This help
-  --version          Print version and exit
-  --quiet            No screen output (default OFF)
-Setup:
-  --dbdir [X]        CCNE database root folders (default '$CCNE_bin/db')
-  --listdb           List all configured AMRs
-  --fmtdb            Format all the bwa index
-Input:
-  --amr [X]          AMR gene name, such as KPC-2, NDM-1, etc or AMR ID. Please refer to --listdb (required)
-  --in [X]           Input file name (required)
-Outputs:
-  --out [X]          Output file name (required)
-Computation:
-  --cpus [N]         Number of CPUs to use (default '1')
-
-```
+| Option | Meaning |
+|---|---|
+| `--in` | Required. Path to the sample manifest containing sample IDs, single-end or paired-end FASTQ paths, and the corresponding genome assembly for each sample. |
+| `--out` | Required. Path to the output text file. |
+| `--amr` | Required. Name or database ID of the target gene. Use `--listdb` to view available entries. |
+| `--cpus` | Number of CPU threads. Default is `1`. |
+| `--dbdir` | Path to the CCNE database directory. Defaults to `CCNE_DBDIR` if set, or `db/` under the CCNE installation directory. |
+| `--listdb` | List the target genes configured in the database and exit. |
+| `--fmtdb` | Build BWA indexes for the configured reference sequences and exit. |
+| `--quiet` | Suppress progress messages. Disabled by default. |
+| `--version` | Print the program version and exit. |
+| `--help` | Display the help message and exit. |
 ## ccne-genome
 
 | Option | Meaning |
@@ -245,12 +221,13 @@ Computation:
 | `--db-root`, `--bakta-db`, `--origin-db` | Database paths |
 
 ## ccne-matrix
-```
-Usage: ccne-matrix --in RESULTS_DIR [--out NEW_DIR] [--cpus 4]
-Build an orthogroup copy-number matrix for completed CCNE samples from
-the same bacterial species, using Panaroo and the existing gene-depth reports.
-Default output: RESULTS_DIR/_summary/orthogroup_matrix
-```
+| Option | Meaning |
+|---|---|
+| `--in` | Required. Path to a completed `ccne-genome` batch directory containing the sample directories and `_summary/`. The batch must include at least two isolates of the same species. |
+| `--out` | Path to a new output directory. Defaults to `<input_dir>/_summary/orthogroup_matrix/`. If that directory already exists, specify a different path. |
+| `--cpus` | Number of CPU threads for Panaroo. Default is `1`. |
+| `--version` | Print the program version and exit. |
+| `--help` | Display the help message and exit. |
 # Running
 ## Input Requirements
 ### ccne-fast
