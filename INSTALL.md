@@ -86,6 +86,8 @@ From the CCNE installation directory, add its `bin/` directory to the front of y
 
 ```bash
 export PATH="$PWD/bin:$PATH"
+command -v ccne-acc
+command -v ccne-fast
 command -v ccne-genome
 command -v ccne-matrix
 ```
@@ -107,8 +109,8 @@ uname -sm
 command -v perl bash
 ccne-genome --version
 ccne-matrix --version
-ccne-genome --help
-ccne-matrix --help
+ccne-genome --version
+ccne-matrix --version
 cat config/runtime-archives.tsv
 ```
 
