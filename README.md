@@ -1,5 +1,5 @@
 # ccne 2.0: genome-wide copy number estimation and orthogroup reports
-[Offline documentation](docs/index.html) · [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Download example reports](docs/examples/ecoli-reports.zip)
+ [User guide](GUIDE.md) · [Installation](INSTALL.md) · [Download example reports](docs/examples/ecoli-reports.zip)
 
 
 ## What's new in CCNE 2.0
