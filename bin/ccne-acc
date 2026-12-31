@@ -25,14 +25,16 @@ use Time::Piece;
 use Time::Seconds;
 use Scalar::Util qw(openhandle);
 use FindBin;
+use lib "$FindBin::RealBin/../lib";
+use CCNE::Version ();
 use Cwd qw(abs_path);
-use Math::CDF qw(:all);
 
 # global variables
 my $OPSYS = $^O;
 my $BINDIR = "$FindBin::RealBin/../binaries/$OPSYS";
 my $EXE = $FindBin::RealScript;
-my $VERSION = "1.1.2";
+my $VERSION = $CCNE::Version::VERSION;
+version() if @ARGV == 1 && $ARGV[0] eq "--version";
 my $AUTHOR = 'Jianping Jiang <jiangjianping@fudan.edu.cn>';
 my (@Options,@LOG,$quiet,$multiref,$dbdir,$AMR_Gene,$confdir,%info_amr,$input,$output,$threads);
 $dbdir = $ENV{'CCNE_DBDIR'} || abs_path("$FindBin::RealBin/../db");
@@ -446,7 +448,7 @@ sub usage {
 #----------------------------------------------------------------------
 
 sub version {
-  print STDERR "$EXE $VERSION\n";
+  print "$EXE $VERSION\n";
   exit;
 }
 
@@ -686,53 +688,3 @@ sub getMediam()
         }
         return $out;
 }
-#-----------------------------------------------------------------------
-sub AMRExtend()
-{
-        my $depth = shift;
-        my @depth_arr = @{$depth};
-        my $pos = shift;
-        my $lamda = 0;
-        map{$lamda += $_;}@depth_arr[$pos->[0]-1..$pos->[1]-1];
-        $lamda = $lamda/($pos->[1]-$pos->[0]+1);
-        my $p = 0.001;
-        my $l = 10;
-        my $val = 0;
-        my $up = $pos->[0]-1;
-        my $down = $pos->[1]-1;
-        while($up > 0 && $val <= $l)
-        {
-                if(ppois($depth_arr[$up],$lamda) < $p)
-                {
-
-                        $val ++;
-                }
-                else
-                {
-                        $val = 0;
-                }
-                $up--;
-        }
-        $val = 0;
-        while($down < $#depth_arr && $val <= $l)
-        {
-                if(ppois($depth_arr[$down],$lamda) < $p)
-                {
-
-                        $val ++;
-                }
-                else
-                {
-                        $val = 0;
-                }
-                $down++;;
-        }
- 	
-	return ($up,$down);
-
-
-}
-
-
-
-

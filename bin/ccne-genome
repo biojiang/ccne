@@ -18,14 +18,17 @@ use CCNE::OrthogroupMatrix qw(build_orthogroup_matrix matrix_metadata_columns);
 use CCNE::Resume qw(signature file_signature read_state write_state open_run run_stage
     completed_sample mark_complete files_token archive_path);
 
-my ($input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db, $orthogroup_matrix, $resume);
+use CCNE::Version ();
+
+my ($version, $input, $out, $check, $help, $bakta_db, $annotation_only, $plot_mapping, $predict_origin, $origin_db, $orthogroup_matrix, $resume);
 my ($download_db, $db_root);
 my $cpus = 1;
 my $min_mapq = 20;
 my $min_confident_fraction = 0.8;
 my $annotator = 'bakta';
 my $usage = <<'HELP';
-Usage: ccne-genome --in samples.tsv [--check-input | --out DIR] [--resume] [--cpus 4]
+Usage: ccne-genome --version
+       ccne-genome --in samples.tsv [--check-input | --out DIR] [--resume] [--cpus 4]
                    [--annotator bakta|prodigal] [--bakta-db PATH] [--annotation-only] [--plot-mapping]
                    [--min-mapq 20] [--min-confident-fraction 0.8]
                    [--predict-origin] [--origin-db PATH] [--orthogroup-matrix] [--db-root DIR]
@@ -58,7 +61,8 @@ GetOptions('download-db=s' => \$download_db, 'db-root=s' => \$db_root, 'in=s' =>
     'min-mapq=i' => \$min_mapq, 'min-confident-fraction=f' => \$min_confident_fraction,
     'predict-origin' => \$predict_origin, 'origin-db=s' => \$origin_db,
     'orthogroup-matrix' => \$orthogroup_matrix, 'resume' => \$resume,
-    'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'help' => \$help) or die $usage;
+    'annotation-only' => \$annotation_only, 'plot-mapping' => \$plot_mapping, 'check-input' => \$check, 'version' => \$version, 'help' => \$help) or die $usage;
+if ($version) { print "ccne-genome $CCNE::Version::VERSION\n"; exit 0 }
 if ($help) { print $usage; exit 0 }
 die "--db-root requires a directory path\n" if defined($db_root) && !length($db_root);
 $db_root //= File::Spec->catdir(dirname($FindBin::RealBin), 'db');
